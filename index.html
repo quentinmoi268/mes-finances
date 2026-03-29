@@ -1,0 +1,2391 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mes Finances</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://apis.google.com/js/api.js"></script>
+<link rel="manifest" id="pwaManifest">
+<meta name="theme-color" content="#f6f5f1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Mes Finances">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%231a1a18'/%3E%3Ctext y='.9em' font-size='80' x='10'%3E💰%3C/text%3E%3C/svg%3E">
+<style>
+:root {
+  --bg:#f6f5f1;--bg2:#ffffff;--bg3:#eeecea;--bg4:#e5e3de;
+  --text:#18180f;--text2:#6b6a62;--text3:#9e9d94;
+  --border:rgba(0,0,0,0.09);--border2:rgba(0,0,0,0.16);
+  --green:#1a6e48;--green-bg:#e6f4ee;--green-light:rgba(26,110,72,0.12);
+  --red:#b83232;--red-bg:#faeaea;
+  --blue:#1a4880;--blue-bg:#e6eef8;
+  --purple:#443d96;--purple-bg:#eeedfa;
+  --amber:#7a5010;--amber-bg:#fdf0e0;
+  --teal:#1a6a6a;--teal-bg:#e6f4f4;
+  --radius:9px;--radius-lg:13px;--radius-xl:18px;
+  --shadow:0 1px 3px rgba(0,0,0,0.06),0 4px 14px rgba(0,0,0,0.04);
+  --sidebar:230px;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#111110;--bg2:#1c1c1a;--bg3:#242420;--bg4:#2c2c28;
+    --text:#f0efe6;--text2:#9e9d94;--text3:#6b6a62;
+    --border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.15);
+    --green:#34c47a;--green-bg:#0b2a1c;--green-light:rgba(52,196,122,0.1);
+    --red:#e05c4b;--red-bg:#2d0f0a;
+    --blue:#5b9bd5;--blue-bg:#0c1e36;
+    --purple:#8b82d8;--purple-bg:#1a1840;
+    --amber:#d4a44c;--amber-bg:#2d1d04;
+    --teal:#4ab8b8;--teal-bg:#0c2828;
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Georgia',serif;font-size:14px;line-height:1.55;}
+input,select,button,textarea{font-family:inherit;font-size:13px;color:var(--text);}
+input,select{background:var(--bg);border:0.5px solid var(--border2);border-radius:var(--radius);padding:7px 10px;outline:none;transition:border-color .15s;width:100%;}
+input:focus,select:focus{border-color:var(--text2);}
+a{color:var(--blue);}
+
+/* ── LOCK ── */
+.lock-wrap{display:flex;align-items:center;justify-content:center;min-height:100vh;}
+.lock-box{text-align:center;padding:3rem 2.5rem;background:var(--bg2);border-radius:var(--radius-xl);border:0.5px solid var(--border);box-shadow:var(--shadow);max-width:360px;width:100%;}
+.lock-icon{font-size:36px;margin-bottom:1rem;}
+.lock-title{font-size:24px;font-weight:400;letter-spacing:-.5px;margin-bottom:.25rem;}
+.lock-sub{font-size:12px;color:var(--text2);margin-bottom:1.5rem;}
+.pin-dots{display:flex;justify-content:center;gap:14px;margin:1rem 0;}
+.pin-dot{width:13px;height:13px;border-radius:50%;border:1.5px solid var(--border2);background:transparent;transition:all .15s;}
+.pin-dot.filled{background:var(--text);border-color:var(--text);}
+.pin-pad{display:grid;grid-template-columns:repeat(3,60px);gap:10px;justify-content:center;margin:1rem auto;}
+.pin-btn{width:60px;height:60px;border-radius:50%;border:0.5px solid var(--border2);background:var(--bg3);font-size:19px;cursor:pointer;color:var(--text);transition:background .1s;}
+.pin-btn:hover{background:var(--bg4);}
+.pin-error{color:var(--red);font-size:12px;min-height:16px;margin-top:4px;}
+.pin-hint{font-size:11px;color:var(--text3);margin-top:1rem;}
+
+/* ── LAYOUT ── */
+.app-wrap{display:flex;height:100vh;overflow:hidden;}
+.sidebar{width:var(--sidebar);flex-shrink:0;background:var(--bg2);border-right:0.5px solid var(--border);display:flex;flex-direction:column;}
+.sb-brand{padding:1.25rem 1.25rem 1rem;border-bottom:0.5px solid var(--border);}
+.sb-brand-title{font-size:16px;letter-spacing:-.3px;}
+.sb-brand-sub{font-size:10px;color:var(--text3);margin-top:1px;}
+.sb-nav{padding:.75rem 0;flex:1;overflow-y:auto;}
+.nav-group{padding:.25rem 1rem .1rem;font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--text3);margin-top:.5rem;}
+.nav-item{display:flex;align-items:center;gap:9px;padding:7px 1.1rem;cursor:pointer;font-size:12.5px;color:var(--text2);border-left:2px solid transparent;transition:all .1s;user-select:none;}
+.nav-item:hover{color:var(--text);background:var(--bg3);}
+.nav-item.active{color:var(--text);background:var(--bg3);border-left-color:var(--text);font-weight:500;}
+.nav-icon{width:15px;text-align:center;font-size:13px;flex-shrink:0;}
+.sb-bottom{padding:.875rem 1.1rem;border-top:0.5px solid var(--border);}
+.save-ind{font-size:10px;color:var(--green);min-height:13px;margin-bottom:3px;}
+.sb-lock{font-size:11px;color:var(--text3);background:none;border:none;cursor:pointer;padding:0;}
+.sb-lock:hover{color:var(--text);}
+
+.main{flex:1;overflow-y:auto;padding:1.75rem 2rem;}
+.main-hd{margin-bottom:1.5rem;}
+.main-title{font-size:21px;font-weight:400;letter-spacing:-.5px;}
+.main-sub{font-size:11px;color:var(--text2);margin-top:2px;}
+
+/* ── SECTIONS ── */
+.sec{display:none;}.sec.active{display:block;}
+
+/* ── CARDS ── */
+.card{background:var(--bg2);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:1.1rem 1.25rem;margin-bottom:.875rem;box-shadow:var(--shadow);}
+.card-title{font-size:13px;font-weight:500;letter-spacing:.15px;margin-bottom:.875rem;}
+.card-hint{font-size:11px;color:var(--text3);margin:-6px 0 .75rem;}
+
+/* ── METRICS ── */
+.mc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:9px;margin-bottom:1.1rem;}
+.mc{background:var(--bg3);border-radius:var(--radius);padding:.8rem 1rem;}
+.mc-lbl{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px;}
+.mc-val{font-size:18px;font-weight:400;letter-spacing:-.4px;}
+.mc-sub{font-size:10px;color:var(--text2);margin-top:2px;}
+.pos{color:var(--green);}.neg{color:var(--red);}
+
+/* ── TABLE ROWS ── */
+.tr{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:0.5px solid var(--border);}
+.tr:last-child{border-bottom:none;}
+
+/* ── BADGES ── */
+.badge{font-size:10px;padding:2px 7px;border-radius:20px;font-style:italic;white-space:nowrap;}
+.badge-thomas{background:var(--blue-bg);color:var(--blue);}
+.badge-marie{background:var(--purple-bg);color:var(--purple);}
+.badge-ci{background:var(--amber-bg);color:var(--amber);}
+.badge-cl{background:var(--teal-bg);color:var(--teal);}
+.badge-cq{background:var(--green-bg);color:var(--green);}
+.badge-pm{background:var(--red-bg);color:var(--red);}
+.badge-pro{background:var(--blue-bg);color:var(--blue);}
+.badge-perso{background:var(--green-bg);color:var(--green);}
+.badge-commun{background:var(--amber-bg);color:var(--amber);}
+.badge-loc{background:var(--red-bg);color:var(--red);}
+.badge-rp{background:var(--purple-bg);color:var(--purple);}
+
+/* ── FORMS ── */
+.form-row{display:flex;gap:7px;align-items:flex-end;flex-wrap:wrap;margin-bottom:9px;}
+.fg{display:flex;flex-direction:column;gap:3px;flex:1;min-width:90px;}
+.fl{font-size:10px;color:var(--text3);letter-spacing:.2px;}
+.fg input,.fg select{width:100%;}
+.btn{padding:7px 14px;background:var(--text);color:var(--bg);border:none;border-radius:var(--radius);cursor:pointer;font-size:12px;letter-spacing:.2px;white-space:nowrap;transition:opacity .15s;}
+.btn:hover{opacity:.82;}
+.btn-sm{padding:4px 10px;background:none;border:0.5px solid var(--border2);border-radius:var(--radius);cursor:pointer;font-size:11px;color:var(--text2);transition:all .12s;}
+.btn-sm:hover{color:var(--red);border-color:var(--red);}
+.btn-outline{padding:6px 13px;background:none;border:0.5px solid var(--border2);border-radius:var(--radius);cursor:pointer;font-size:12px;color:var(--text2);}
+.btn-outline:hover{border-color:var(--text2);color:var(--text);}
+.sep{border:none;border-top:0.5px solid var(--border);margin:.75rem 0;}
+.sec-label{font-size:11px;font-weight:500;color:var(--text2);margin-bottom:7px;text-transform:uppercase;letter-spacing:.5px;}
+
+/* ── FILTER PILLS ── */
+.pills{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:.875rem;}
+.pill{padding:4px 11px;border:0.5px solid var(--border2);border-radius:20px;background:none;cursor:pointer;font-size:11px;color:var(--text2);transition:all .12s;font-family:inherit;}
+.pill.active{background:var(--text);color:var(--bg);border-color:var(--text);}
+
+/* ── TWO COL ── */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:.875rem;}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.875rem;}
+@media(max-width:900px){.two-col,.three-col{grid-template-columns:1fr;}}
+
+/* ── CHARTS ── */
+.ch{position:relative;width:100%;height:210px;}
+.ch-lg{position:relative;width:100%;height:270px;}
+.legend{display:flex;gap:10px;font-size:10px;color:var(--text2);flex-wrap:wrap;margin-top:7px;}
+.ld{display:flex;align-items:center;gap:4px;}
+.ldot{width:9px;height:9px;border-radius:2px;}
+
+/* ── IMPORT ── */
+.import-zone{border:1.5px dashed var(--border2);border-radius:var(--radius-lg);padding:1.5rem;text-align:center;cursor:pointer;transition:background .15s;}
+.import-zone:hover,.import-zone.drag{background:var(--bg3);}
+.imp-prev{background:var(--bg3);border-radius:var(--radius);padding:.6rem;max-height:160px;overflow-y:auto;font-size:10.5px;margin-bottom:8px;}
+.imp-prev table{width:100%;border-collapse:collapse;}
+.imp-prev th,.imp-prev td{padding:3px 7px;text-align:left;border-bottom:0.5px solid var(--border);}
+.imp-prev th{font-weight:500;}
+
+/* ── VAULT ── */
+.vault-card{background:var(--bg2);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:.8rem 1.1rem;margin-bottom:9px;}
+.vault-hd{display:flex;align-items:center;justify-content:space-between;cursor:pointer;}
+.vault-body{margin-top:9px;padding-top:9px;border-top:0.5px solid var(--border);}
+.vf{display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:11.5px;}
+.vfl{color:var(--text2);min-width:110px;}
+.vfv{display:flex;align-items:center;gap:5px;font-weight:400;}
+.copy-btn,.reveal-btn{font-size:10px;padding:2px 7px;background:var(--bg3);border:0.5px solid var(--border2);border-radius:4px;cursor:pointer;color:var(--text2);}
+.copy-btn:hover,.reveal-btn:hover{color:var(--text);}
+.masked{filter:blur(4px);user-select:none;}
+
+/* ── CASH FLOW ── */
+.cf-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;}
+@media(max-width:600px){.cf-grid{grid-template-columns:1fr;}}
+.cf-item{display:flex;justify-content:space-between;padding:4px 0;border-bottom:0.5px solid var(--border);font-size:12px;}
+.cf-item:last-child{border-bottom:none;}
+.cf-lbl{color:var(--text2);}
+
+/* ── HORIZON ── */
+.horizon-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:.875rem;}
+@media(max-width:560px){.horizon-grid{grid-template-columns:1fr;}}
+.hcard{border:0.5px solid var(--border);border-radius:var(--radius);padding:.8rem;text-align:center;background:var(--bg3);}
+.hcard-yr{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px;}
+.hcard-val{font-size:19px;font-weight:400;letter-spacing:-.4px;}
+.hcard-sub{font-size:10px;color:var(--text2);margin-top:2px;}
+
+/* ── AMORT TABLE ── */
+.at{width:100%;border-collapse:collapse;font-size:11px;}
+.at th{padding:5px 7px;text-align:right;font-weight:500;color:var(--text2);border-bottom:0.5px solid var(--border);}
+.at th:first-child{text-align:left;}
+.at td{padding:4px 7px;text-align:right;border-bottom:0.5px solid var(--border);}
+.at td:first-child{text-align:left;color:var(--text2);}
+.at tr:hover td{background:var(--bg3);}
+
+/* ── PROGRESS ── */
+.prog-wrap{background:var(--bg3);border-radius:3px;overflow:hidden;}
+.prog-bar{height:100%;border-radius:3px;transition:width .4s;}
+.hb{display:flex;height:14px;border-radius:5px;overflow:hidden;margin:8px 0;}
+
+/* ── GOALS ── */
+.goal-card{background:var(--bg3);border-radius:var(--radius);padding:.875rem;margin-bottom:8px;}
+.goal-name{font-size:13px;margin-bottom:2px;}
+.goal-meta{font-size:11px;color:var(--text2);margin-bottom:7px;}
+.goal-bar-wrap{background:var(--bg4);border-radius:3px;height:8px;overflow:hidden;margin-bottom:4px;}
+.goal-pct{font-size:10px;color:var(--text2);}
+
+/* ── FISCAL TABLE ── */
+.ftable{width:100%;border-collapse:collapse;font-size:12px;}
+.ftable th{padding:6px 8px;text-align:right;font-weight:500;color:var(--text2);border-bottom:0.5px solid var(--border);background:var(--bg3);}
+.ftable th:first-child{text-align:left;}
+.ftable td{padding:5px 8px;text-align:right;border-bottom:0.5px solid var(--border);}
+.ftable td:first-child{text-align:left;color:var(--text2);}
+.ftable tr:last-child td{font-weight:500;color:var(--text);border-top:0.5px solid var(--border2);}
+
+/* ── SETTINGS ── */
+.setting-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:0.5px solid var(--border);}
+.setting-row:last-child{border-bottom:none;}
+.setting-lbl{font-size:13px;}
+.setting-sub{font-size:11px;color:var(--text2);}
+
+/* ── INLINE EDIT ── */
+.edit-field{background:var(--bg);border:0.5px solid var(--border2);border-radius:5px;padding:3px 7px;font-size:12px;color:var(--text);width:90px;}
+.edit-field:focus{outline:none;border-color:var(--text2);}
+.saving-card{background:var(--bg2);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.1rem;margin-bottom:9px;}
+.saving-card:hover{border-color:var(--border2);}
+.sc-header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
+.sc-name{font-size:13px;font-weight:500;flex:1;}
+.sc-meta{font-size:10px;color:var(--text2);margin-top:2px;}
+.sc-amount{font-size:18px;font-weight:400;letter-spacing:-.3px;text-align:right;}
+.sc-perf{font-size:11px;text-align:right;margin-top:2px;}
+.sc-actions{display:flex;gap:5px;margin-top:10px;flex-wrap:wrap;align-items:center;}
+.crypto-chip{display:inline-flex;align-items:center;gap:4px;background:var(--amber-bg);color:var(--amber);border-radius:20px;padding:2px 8px;font-size:10px;font-style:italic;}
+/* ── TOAST ── */
+.sync-badge{display:inline-flex;align-items:center;gap:4px;font-size:10px;padding:2px 8px;border-radius:20px;background:var(--blue-bg);color:var(--blue);}
+.sync-badge.ok{background:var(--green-bg);color:var(--green);}
+.sync-badge.err{background:var(--red-bg);color:var(--red);}
+.sync-badge.syncing{background:var(--amber-bg);color:var(--amber);}
+.drive-modal{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:1000;}
+.drive-modal-box{background:var(--bg2);border-radius:var(--radius-xl);padding:2rem;max-width:440px;width:90%;box-shadow:var(--shadow);}
+.drive-modal-title{font-size:18px;font-weight:400;margin-bottom:.5rem;}
+.drive-modal-sub{font-size:12px;color:var(--text2);margin-bottom:1.25rem;line-height:1.6;}
+.drive-step{display:flex;gap:10px;margin-bottom:.875rem;align-items:flex-start;}
+.drive-step-num{width:22px;height:22px;border-radius:50%;background:var(--text);color:var(--bg);display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;margin-top:1px;}
+.drive-step-text{font-size:12px;color:var(--text2);line-height:1.6;}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 18px;border-radius:20px;font-size:12px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9999;}
+.toast.show{opacity:1;}
+.empty{text-align:center;padding:2rem;color:var(--text3);font-size:12px;font-style:italic;}
+@media(max-width:760px){.sidebar{display:none;}.main{padding:1rem;}}
+</style>
+</head>
+<body>
+
+<!-- LOCK -->
+<div class="lock-wrap" id="lockWrap">
+  <div class="lock-box">
+    <div class="lock-icon">🔐</div>
+    <div class="lock-title" id="lockTitle">Mes Finances</div>
+    <div class="lock-sub">Tableau de bord patrimonial</div>
+    <div class="pin-dots"><div class="pin-dot" id="d0"></div><div class="pin-dot" id="d1"></div><div class="pin-dot" id="d2"></div><div class="pin-dot" id="d3"></div></div>
+    <div class="pin-error" id="pinErr"></div>
+    <div class="pin-pad">
+      <button class="pin-btn" onclick="ep('1')">1</button><button class="pin-btn" onclick="ep('2')">2</button><button class="pin-btn" onclick="ep('3')">3</button>
+      <button class="pin-btn" onclick="ep('4')">4</button><button class="pin-btn" onclick="ep('5')">5</button><button class="pin-btn" onclick="ep('6')">6</button>
+      <button class="pin-btn" onclick="ep('7')">7</button><button class="pin-btn" onclick="ep('8')">8</button><button class="pin-btn" onclick="ep('9')">9</button>
+      <button class="pin-btn" style="font-size:13px;" onclick="cpIn()">⌫</button><button class="pin-btn" onclick="ep('0')">0</button><button class="pin-btn" style="opacity:.2;" disabled></button>
+    </div>
+    <div class="pin-hint">PIN par défaut : <strong>1234</strong></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div class="app-wrap" id="appWrap" style="display:none;">
+  <aside class="sidebar">
+    <div class="sb-brand">
+      <div class="sb-brand-title" id="sbTitle">Mes Finances</div>
+      <div class="sb-brand-sub" id="sbDate"></div>
+    </div>
+    <nav class="sb-nav">
+      <div class="nav-group">Vue d'ensemble</div>
+      <div class="nav-item active" onclick="nav('dashboard',this)"><span class="nav-icon">◈</span>Tableau de bord</div>
+      <div class="nav-item" onclick="nav('history',this)"><span class="nav-icon">◷</span>Historique</div>
+      <div class="nav-item" onclick="nav('goals',this)"><span class="nav-icon">◎</span>Objectifs</div>
+      <div class="nav-group">Finances</div>
+      <div class="nav-item" onclick="nav('expenses',this)"><span class="nav-icon">◉</span>Dépenses</div>
+      <div class="nav-item" onclick="nav('savings',this)"><span class="nav-icon">▣</span>Épargne & Invest.</div>
+      <div class="nav-item" onclick="nav('patrimoine',this)"><span class="nav-icon">◆</span>Patrimoine</div>
+      <div class="nav-group">Immobilier</div>
+      <div class="nav-item" onclick="nav('immo',this)"><span class="nav-icon">⌂</span>Cash flow & Amort.</div>
+      <div class="nav-item" onclick="nav('fiscal',this)"><span class="nav-icon">◧</span>Résumé fiscal</div>
+      <div class="nav-group">Sécurité</div>
+      <div class="nav-item" onclick="nav('advisor',this)"><span class="nav-icon">✦</span>Analyse IA</div>
+      <div class="nav-item" onclick="nav('vault',this)"><span class="nav-icon">◈</span>Coffre-fort</div>
+      <div class="nav-item" onclick="nav('settings',this)"><span class="nav-icon">◌</span>Paramètres</div>
+    </nav>
+    <div class="sb-bottom">
+      <div class="save-ind" id="saveInd"></div>
+      <div id="syncStatus" style="font-size:10px;color:var(--text3);margin-bottom:4px;min-height:13px;"></div>
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
+        <button class="sb-lock" id="driveBtn" onclick="toggleDrive()" style="color:var(--blue);">⟳ Google Drive</button>
+      </div>
+      <button class="sb-lock" onclick="lock()">Verrouiller →</button>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <!-- DASHBOARD -->
+    <div class="sec active" id="sec-dashboard">
+      <div class="main-hd"><div class="main-title">Tableau de bord</div><div class="main-sub" id="dashDate"></div></div>
+      <div class="mc-grid" id="dashMetrics"></div>
+      <div class="two-col">
+        <div class="card"><div class="card-title">Comptes bancaires</div><div id="accountsList"></div><div class="sep"></div>
+          <div class="form-row">
+            <div class="fg"><div class="fl">Nom</div><input id="accName" placeholder="Livret A — Marie"/></div>
+            <div class="fg"><div class="fl">Titulaire</div><input id="accOwner" placeholder="Marie"/></div>
+            <div class="fg"><div class="fl">Type</div><select id="accType"><option>Perso</option><option>Pro</option><option>Commun</option></select></div>
+            <div class="fg"><div class="fl">Solde €</div><input type="number" id="accBalance" placeholder="0"/></div>
+            <button class="btn" onclick="addAccount()">+</button>
+          </div>
+        </div>
+        <div class="card"><div class="card-title">Dépenses du mois par enveloppe</div><div class="ch"><canvas id="dashPie"></canvas></div><div class="legend" id="dashPieLegend"></div></div>
+      </div>
+    </div>
+
+    <!-- DÉPENSES -->
+    <div class="sec" id="sec-expenses">
+      <div class="main-hd"><div class="main-title">Dépenses</div></div>
+      <!-- Filtres -->
+      <div class="card" style="padding:.875rem 1.25rem;">
+        <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start;">
+          <div>
+            <div class="fl" style="margin-bottom:5px;">Enveloppe</div>
+            <div class="pills" id="envFilter">
+              <button class="pill active" onclick="setFilter('env','all',this)">Toutes</button>
+              <button class="pill" onclick="setFilter('env','thomas',this)" id="pillThomas"></button>
+              <button class="pill" onclick="setFilter('env','marie',this)" id="pillMarie"></button>
+              <button class="pill" onclick="setFilter('env','ci',this)">Commun — Immo</button>
+              <button class="pill" onclick="setFilter('env','cl',this)">Commun — Loisirs</button>
+              <button class="pill" onclick="setFilter('env','cq',this)">Commun — Quotidien</button>
+              <button class="pill" onclick="setFilter('env','pm',this)" id="pillPM"></button>
+            </div>
+          </div>
+          <div>
+            <div class="fl" style="margin-bottom:5px;">Catégorie</div>
+            <div class="pills" id="catFilter">
+              <button class="pill active" onclick="setFilter('cat','all',this)">Toutes</button>
+              <button class="pill" onclick="setFilter('cat','Logement',this)">Logement</button>
+              <button class="pill" onclick="setFilter('cat','Alimentation',this)">Alimentation</button>
+              <button class="pill" onclick="setFilter('cat','Transport',this)">Transport</button>
+              <button class="pill" onclick="setFilter('cat','Loisirs',this)">Loisirs</button>
+              <button class="pill" onclick="setFilter('cat','Santé',this)">Santé</button>
+              <button class="pill" onclick="setFilter('cat','Abonnements',this)">Abonnements</button>
+              <button class="pill" onclick="setFilter('cat','Revenus',this)">Revenus</button>
+              <button class="pill" onclick="setFilter('cat','Autre',this)">Autre</button>
+            </div>
+          </div>
+          <div>
+            <div class="fl" style="margin-bottom:5px;">Mois</div>
+            <div class="pills" id="monthFilter"></div>
+          </div>
+        </div>
+      </div>
+      <div class="two-col">
+        <div class="card"><div class="card-title">Répartition</div><div class="ch"><canvas id="expPie"></canvas></div><div class="legend" id="expPieLegend"></div></div>
+        <div class="card"><div class="card-title">Par enveloppe</div><div class="ch"><canvas id="expEnvBar"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.875rem;">
+          <div class="card-title" style="margin:0;">Opérations <span id="expCount" style="font-size:11px;color:var(--text2);font-weight:400;"></span></div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-outline" style="font-size:11px;" onclick="document.getElementById('csvFile').click()">Importer CSV</button>
+            <input type="file" id="csvFile" accept=".csv,.txt" style="display:none;" onchange="handleCSV(event)">
+          </div>
+        </div>
+        <div id="importPreview" style="display:none;"></div>
+        <div id="importActions" style="display:none;margin-bottom:10px;display:flex;gap:8px;align-items:center;">
+          <button class="btn" onclick="confirmImport()">✓ Importer</button>
+          <button class="btn-outline" onclick="cancelImport()">Annuler</button>
+          <span id="importCount" style="font-size:11px;color:var(--text2);"></span>
+        </div>
+        <div id="expenseList"></div>
+        <div class="sep"></div>
+        <div class="sec-label">Ajouter une opération</div>
+        <div class="form-row">
+          <div class="fg"><div class="fl">Description</div><input id="expDesc" placeholder="Courses Carrefour"/></div>
+          <div class="fg"><div class="fl">Catégorie</div><select id="expCat"><option>Logement</option><option>Alimentation</option><option>Transport</option><option>Loisirs</option><option>Santé</option><option>Abonnements</option><option>Revenus</option><option>Autre</option></select></div>
+          <div class="fg"><div class="fl">Enveloppe</div><select id="expEnv">
+            <option value="cq">Commun — Quotidien</option>
+            <option value="thomas" id="optThomas"></option>
+            <option value="marie" id="optMarie"></option>
+            <option value="ci">Commun — Immo</option>
+            <option value="cl">Commun — Loisirs</option>
+            <option value="pm" id="optPM"></option>
+          </select></div>
+          <div class="fg"><div class="fl">Montant €</div><input type="number" id="expAmount" placeholder="0"/></div>
+          <div class="fg"><div class="fl">Date</div><input type="date" id="expDate"/></div>
+          <button class="btn" onclick="addExpense()">+</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ÉPARGNE -->
+    <div class="sec" id="sec-savings">
+      <div class="main-hd"><div class="main-title">Épargne & Investissements</div></div>
+      <div class="mc-grid" id="savingsMetrics"></div>
+
+      <!-- Sub-tabs -->
+      <div class="pills" id="savSubTabs" style="margin-bottom:1rem;">
+        <button class="pill active" onclick="setSavTab('epargne',this)">Épargne</button>
+        <button class="pill" onclick="setSavTab('invest',this)">Investissements</button>
+        <button class="pill" onclick="setSavTab('crypto',this)">Crypto</button>
+        <button class="pill" onclick="setSavTab('all',this)">Vue globale</button>
+      </div>
+
+      <!-- Vue globale -->
+      <div id="savTab-all" style="display:none;">
+        <div class="two-col">
+          <div class="card"><div class="card-title">Évolution</div><div class="ch"><canvas id="savChart"></canvas></div>
+            <div class="legend">
+              <span class="ld"><span class="ldot" style="background:var(--green)"></span>Épargne</span>
+              <span class="ld"><span class="ldot" style="background:var(--blue)"></span>Investissements</span>
+              <span class="ld"><span class="ldot" style="background:#e8a020"></span>Crypto</span>
+            </div>
+          </div>
+          <div class="card"><div class="card-title">Répartition globale</div><div class="ch"><canvas id="savPie"></canvas></div><div class="legend" id="savPieLegend"></div></div>
+        </div>
+      </div>
+
+      <!-- Épargne -->
+      <div id="savTab-epargne" style="display:block;">
+        <div class="card"><div class="card-title">Comptes d'épargne</div><div id="savList-epargne"></div><div class="sep"></div>
+          <div class="sec-label">Ajouter un compte</div>
+          <div class="form-row">
+            <div class="fg"><div class="fl">Nom</div><input id="savName-epargne" placeholder="Livret A — Thomas"/></div>
+            <div class="fg"><div class="fl">Titulaire</div><select id="savOwner-epargne"><option value="thomas" id="savOptT"></option><option value="marie" id="savOptM"></option><option value="commun">Commun</option></select></div>
+            <div class="fg"><div class="fl">Solde €</div><input type="number" id="savBalance-epargne" placeholder="0"/></div>
+            <div class="fg"><div class="fl">Objectif €</div><input type="number" id="savTarget-epargne" placeholder="0"/></div>
+            <div class="fg"><div class="fl">Taux %/an</div><input type="number" id="savRate-epargne" placeholder="3" step="0.01"/></div>
+            <button class="btn" onclick="addSavingTab('Épargne','epargne')">+</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Investissements -->
+      <div id="savTab-invest" style="display:none;">
+        <div class="card"><div class="card-title">Comptes d'investissement</div><div id="savList-invest"></div><div class="sep"></div>
+          <div class="sec-label">Ajouter un compte</div>
+          <div class="form-row">
+            <div class="fg"><div class="fl">Nom</div><input id="savName-invest" placeholder="PEA — Thomas"/></div>
+            <div class="fg"><div class="fl">Titulaire</div><select id="savOwner-invest"><option value="thomas"></option><option value="marie"></option><option value="commun">Commun</option></select></div>
+            <div class="fg"><div class="fl">Support</div><select id="savSupport-invest"><option>PEA</option><option>CTO</option><option>Assurance-vie</option><option>PER</option><option>SCPI</option><option>Autre</option></select></div>
+            <div class="fg"><div class="fl">Valeur €</div><input type="number" id="savBalance-invest" placeholder="0"/></div>
+            <div class="fg"><div class="fl">Objectif €</div><input type="number" id="savTarget-invest" placeholder="0"/></div>
+            <div class="fg"><div class="fl">Perf. %</div><input type="number" id="savRate-invest" placeholder="0" step="0.1"/></div>
+            <button class="btn" onclick="addSavingTab('Investissement','invest')">+</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Crypto -->
+      <div id="savTab-crypto" style="display:none;">
+        <div class="card" style="background:linear-gradient(135deg,var(--bg2) 0%,var(--bg3) 100%);">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:.875rem;">
+            <span style="font-size:18px;">₿</span>
+            <div class="card-title" style="margin:0;">Portefeuille crypto</div>
+          </div>
+          <div class="mc-grid" id="cryptoMetrics" style="margin-bottom:1rem;"></div>
+          <div id="savList-crypto"></div>
+          <div class="sep"></div>
+          <div class="sec-label">Ajouter un actif</div>
+          <div class="form-row">
+            <div class="fg"><div class="fl">Actif</div><input id="savName-crypto" placeholder="Bitcoin, Ethereum…"/></div>
+            <div class="fg"><div class="fl">Ticker</div><input id="savTicker-crypto" placeholder="BTC, ETH, SOL…"/></div>
+            <div class="fg"><div class="fl">Titulaire</div><select id="savOwner-crypto"><option value="thomas"></option><option value="marie"></option><option value="commun">Commun</option></select></div>
+            <div class="fg"><div class="fl">Plateforme</div><input id="savPlatform-crypto" placeholder="Binance, Ledger…"/></div>
+            <div class="fg"><div class="fl">Valeur actuelle €</div><input type="number" id="savBalance-crypto" placeholder="0"/></div>
+            <div class="fg"><div class="fl">Prix de revient €</div><input type="number" id="savCost-crypto" placeholder="0"/></div>
+            <div class="fg"><div class="fl">Objectif €</div><input type="number" id="savTarget-crypto" placeholder="0"/></div>
+            <button class="btn" onclick="addSavingTab('Crypto','crypto')">+</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PATRIMOINE -->
+    <div class="sec" id="sec-patrimoine">
+      <div class="main-hd"><div class="main-title">Patrimoine</div></div>
+      <div class="mc-grid" id="patrimoineMetrics"></div>
+      <div class="two-col">
+        <div class="card"><div class="card-title">Répartition brute</div>
+          <div id="hb" class="hb"></div><div class="legend" id="hbLegend" style="margin-bottom:10px;"></div>
+          <div class="ch" style="height:190px;"><canvas id="patBar"></canvas></div>
+        </div>
+        <div class="card"><div class="card-title">Patrimoine net — projection crédit</div>
+          <div class="ch-lg"><canvas id="patProjection"></canvas></div>
+          <div class="legend"><span class="ld"><span class="ldot" style="background:var(--purple)"></span>Brut</span><span class="ld"><span class="ldot" style="background:var(--green)"></span>Net</span><span class="ld"><span class="ldot" style="background:var(--red)"></span>Dettes</span></div>
+        </div>
+      </div>
+      <div class="card"><div class="card-title">Immobilier</div><div id="immoSummary"></div></div>
+    </div>
+
+    <!-- IMMOBILIER -->
+    <div class="sec" id="sec-immo">
+      <div class="main-hd"><div class="main-title">Cash flow & Amortissement</div></div>
+      <div class="pills" id="immoSelector"></div>
+      <div id="immoSections"></div>
+      <div class="card"><div class="card-title">Ajouter un bien</div>
+        <div class="form-row">
+          <div class="fg"><div class="fl">Nom</div><input id="wName" placeholder="Appart Lyon T2"/></div>
+          <div class="fg"><div class="fl">Type</div><select id="wType"><option value="loc">Locatif</option><option value="rp">Résidence principale</option></select></div>
+          <div class="fg"><div class="fl">Valeur €</div><input type="number" id="wValue" placeholder="250000"/></div>
+          <div class="fg"><div class="fl">Loyer €/mois</div><input type="number" id="wRent" placeholder="900"/></div>
+          <div class="fg"><div class="fl">Vacance %</div><input type="number" id="wVacancy" placeholder="5" value="5"/></div>
+          <div class="fg"><div class="fl">Apport €</div><input type="number" id="wApport" placeholder="30000"/></div>
+        </div>
+        <div class="sec-label">Crédit</div>
+        <div class="form-row">
+          <div class="fg"><div class="fl">Capital emprunté €</div><input type="number" id="wLoan" placeholder="220000"/></div>
+          <div class="fg"><div class="fl">Taux annuel %</div><input type="number" id="wRate" placeholder="3.5" step="0.01"/></div>
+          <div class="fg"><div class="fl">Durée (ans)</div><input type="number" id="wDuration" placeholder="20"/></div>
+          <div class="fg"><div class="fl">Assurance empr. €/mois</div><input type="number" id="wLoanInsur" placeholder="40"/></div>
+        </div>
+        <div class="sec-label">Charges annuelles</div>
+        <div class="form-row">
+          <div class="fg"><div class="fl">Taxe foncière €/an</div><input type="number" id="wTax" placeholder="1200"/></div>
+          <div class="fg"><div class="fl">Charges copro €/mois</div><input type="number" id="wCopro" placeholder="80"/></div>
+          <div class="fg"><div class="fl">PNO €/an</div><input type="number" id="wPno" placeholder="180"/></div>
+          <div class="fg"><div class="fl">GLI €/mois</div><input type="number" id="wGli" placeholder="25"/></div>
+          <div class="fg"><div class="fl">Comptable €/an</div><input type="number" id="wCompta" placeholder="500"/></div>
+          <div class="fg"><div class="fl">Frais bancaires €/an</div><input type="number" id="wBankFees" placeholder="120"/></div>
+          <div class="fg"><div class="fl">Imprévus €/an</div><input type="number" id="wUnexpected" placeholder="600"/></div>
+          <div class="fg"><div class="fl">Revalorisation %/an</div><input type="number" id="wAppreciation" placeholder="1.5" step="0.1"/></div>
+        </div>
+        <button class="btn" onclick="addWell()">+ Ajouter ce bien</button>
+      </div>
+    </div>
+
+    <!-- FISCAL -->
+    <div class="sec" id="sec-fiscal">
+      <div class="main-hd"><div class="main-title">Résumé fiscal</div><div class="main-sub">Revenus locatifs et charges déductibles</div></div>
+      <div class="mc-grid" id="fiscalMetrics"></div>
+      <div class="card"><div class="card-title">Tableau fiscal annuel</div>
+        <div style="overflow-x:auto;"><table class="ftable" id="fiscalTable"></table></div>
+      </div>
+      <div class="card"><div class="card-title">Charges déductibles détaillées</div><div id="fiscalDetails"></div></div>
+      <div class="card"><div class="card-title" style="margin-bottom:.5rem;">Note fiscale</div>
+        <div style="font-size:12px;color:var(--text2);line-height:1.7;">
+          Les charges déductibles en régime réel comprennent : intérêts d'emprunt, assurance emprunteur, taxe foncière, charges de copropriété non récupérables, prime d'assurance PNO, GLI, frais de comptabilité, frais bancaires, provisions pour travaux. Ce tableau est fourni à titre indicatif — consultez un expert-comptable pour votre déclaration.
+        </div>
+      </div>
+    </div>
+
+    <!-- HISTORIQUE -->
+    <div class="sec" id="sec-history">
+      <div class="main-hd"><div class="main-title">Historique mensuel</div></div>
+      <div class="card">
+        <div class="card-title">Enregistrer un snapshot</div>
+        <div class="card-hint">Photographiez votre situation chaque mois.</div>
+        <div class="form-row">
+          <div class="fg"><div class="fl">Mois</div><input type="month" id="snapMonth"/></div>
+          <button class="btn" onclick="takeSnapshot()">Enregistrer</button>
+        </div>
+      </div>
+      <div class="two-col">
+        <div class="card"><div class="card-title">Dépenses</div><div class="ch"><canvas id="histExp"></canvas></div></div>
+        <div class="card"><div class="card-title">Épargne & Investissements</div><div class="ch"><canvas id="histSav"></canvas></div>
+          <div class="legend"><span class="ld"><span class="ldot" style="background:var(--green)"></span>Épargne</span><span class="ld"><span class="ldot" style="background:var(--blue)"></span>Investissements</span></div>
+        </div>
+      </div>
+      <div class="card"><div class="card-title">Patrimoine net vs brut vs dettes</div><div class="ch-lg"><canvas id="histPat"></canvas></div>
+        <div class="legend"><span class="ld"><span class="ldot" style="background:var(--purple)"></span>Brut</span><span class="ld"><span class="ldot" style="background:var(--green)"></span>Net</span><span class="ld"><span class="ldot" style="background:var(--red)"></span>Dettes</span></div>
+      </div>
+      <div class="card"><div class="card-title">Soldes par compte</div><div style="height:250px;position:relative;"><canvas id="histAcc"></canvas></div></div>
+      <div class="card"><div class="card-title">Dépenses par enveloppe</div><div class="ch"><canvas id="histEnv"></canvas></div></div>
+      <div class="card"><div class="card-title">Récapitulatif</div><div style="overflow-x:auto;" id="histTable"></div></div>
+    </div>
+
+    <!-- OBJECTIFS -->
+    <div class="sec" id="sec-goals">
+      <div class="main-hd"><div class="main-title">Objectifs financiers</div></div>
+      <div class="mc-grid" id="goalsMetrics"></div>
+      <div class="two-col">
+        <div>
+          <div id="goalsList"></div>
+          <div class="card"><div class="card-title">Ajouter un objectif</div>
+            <div class="form-row">
+              <div class="fg"><div class="fl">Nom</div><input id="goalName" placeholder="Vacances été 2027"/></div>
+              <div class="fg"><div class="fl">Catégorie</div><select id="goalCat"><option>Épargne</option><option>Remboursement</option><option>Investissement</option><option>Projet</option></select></div>
+            </div>
+            <div class="form-row">
+              <div class="fg"><div class="fl">Objectif €</div><input type="number" id="goalTarget" placeholder="10000"/></div>
+              <div class="fg"><div class="fl">Actuel €</div><input type="number" id="goalCurrent" placeholder="3500"/></div>
+              <div class="fg"><div class="fl">Échéance</div><input type="month" id="goalDate"/></div>
+              <div class="fg"><div class="fl">Couleur</div><select id="goalColor"><option value="var(--green)">Vert</option><option value="var(--blue)">Bleu</option><option value="var(--purple)">Violet</option><option value="var(--amber)">Ambre</option><option value="var(--red)">Rouge</option><option value="var(--teal)">Teal</option></select></div>
+              <button class="btn" onclick="addGoal()">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="card"><div class="card-title">Progression globale</div><div class="ch-lg"><canvas id="goalsChart"></canvas></div></div>
+      </div>
+    </div>
+
+
+    <!-- ANALYSE IA / CONSEILLER PATRIMONIAL -->
+    <div class="sec" id="sec-advisor">
+      <div class="main-hd">
+        <div class="main-title">Analyse IA — Conseiller de patrimoine</div>
+        <div class="main-sub">Synthèse de toutes vos données, prête à coller dans Claude, ChatGPT ou Gemini</div>
+      </div>
+
+      <!-- Options de génération -->
+      <div class="card">
+        <div class="card-title">Configurer l'analyse</div>
+        <div class="card-hint">Choisissez le type d'analyse souhaité. Le prompt sera généré automatiquement à partir de vos données réelles.</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:1rem;">
+          <label style="display:flex;align-items:flex-start;gap:9px;background:var(--bg3);border-radius:var(--radius);padding:.875rem;cursor:pointer;">
+            <input type="checkbox" id="opt-patrimoine" checked style="width:auto;margin-top:2px;"> 
+            <div><div style="font-size:13px;font-weight:500;">Patrimoine global</div><div style="font-size:11px;color:var(--text2);">Bilan actifs / passifs, structure, ratios</div></div>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:9px;background:var(--bg3);border-radius:var(--radius);padding:.875rem;cursor:pointer;">
+            <input type="checkbox" id="opt-depenses" checked style="width:auto;margin-top:2px;">
+            <div><div style="font-size:13px;font-weight:500;">Analyse des dépenses</div><div style="font-size:11px;color:var(--text2);">Répartition, tendances, enveloppes</div></div>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:9px;background:var(--bg3);border-radius:var(--radius);padding:.875rem;cursor:pointer;">
+            <input type="checkbox" id="opt-immo" checked style="width:auto;margin-top:2px;">
+            <div><div style="font-size:13px;font-weight:500;">Immobilier & cash flow</div><div style="font-size:11px;color:var(--text2);">Rendements, amortissements, projections</div></div>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:9px;background:var(--bg3);border-radius:var(--radius);padding:.875rem;cursor:pointer;">
+            <input type="checkbox" id="opt-fiscal" checked style="width:auto;margin-top:2px;">
+            <div><div style="font-size:13px;font-weight:500;">Fiscalité</div><div style="font-size:11px;color:var(--text2);">Revenus fonciers, charges déductibles, résultat</div></div>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:9px;background:var(--bg3);border-radius:var(--radius);padding:.875rem;cursor:pointer;">
+            <input type="checkbox" id="opt-epargne" checked style="width:auto;margin-top:2px;">
+            <div><div style="font-size:13px;font-weight:500;">Épargne & investissements</div><div style="font-size:11px;color:var(--text2);">Placements, objectifs, progression</div></div>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:9px;background:var(--bg3);border-radius:var(--radius);padding:.875rem;cursor:pointer;">
+            <input type="checkbox" id="opt-objectifs" checked style="width:auto;margin-top:2px;">
+            <div><div style="font-size:13px;font-weight:500;">Objectifs financiers</div><div style="font-size:11px;color:var(--text2);">Projets, horizons, effort mensuel</div></div>
+          </label>
+        </div>
+        <div style="margin-bottom:1rem;">
+          <div class="fl" style="margin-bottom:5px;">Question ou contexte spécifique à ajouter (optionnel)</div>
+          <textarea id="advisorContext" rows="3" style="width:100%;background:var(--bg);border:0.5px solid var(--border2);border-radius:var(--radius);padding:8px 10px;font-size:12px;color:var(--text);resize:vertical;font-family:inherit;" placeholder="Ex : Nous envisageons d'acheter un troisième bien en 2027 avec un apport de 40 000 €. Quels seraient les impacts sur notre patrimoine net et notre fiscalité ? / Sommes-nous bien diversifiés ? / Comment optimiser notre effort d'épargne ?"></textarea>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn" onclick="generatePrompt()">✦ Générer le prompt</button>
+          <button class="btn-outline" onclick="copyPrompt()">Copier</button>
+          <button class="btn-outline" onclick="downloadPrompt()">Télécharger .txt</button>
+        </div>
+      </div>
+
+      <!-- Prompt généré -->
+      <div class="card" id="promptCard" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.875rem;">
+          <div class="card-title" style="margin:0;">Prompt généré</div>
+          <div style="display:flex;gap:6px;">
+            <span id="promptStats" style="font-size:11px;color:var(--text2);"></span>
+            <button class="btn" onclick="copyPrompt()" style="font-size:11px;padding:5px 12px;">Copier tout</button>
+          </div>
+        </div>
+        <div style="background:var(--bg3);border-radius:var(--radius);padding:1rem;font-size:12px;line-height:1.8;white-space:pre-wrap;font-family:monospace;max-height:600px;overflow-y:auto;color:var(--text);" id="promptOutput"></div>
+        <div style="margin-top:1rem;padding-top:1rem;border-top:0.5px solid var(--border);font-size:11px;color:var(--text3);">
+          ↳ Copiez ce prompt et collez-le dans <strong>Claude.ai</strong>, <strong>ChatGPT</strong> ou <strong>Gemini</strong> pour obtenir une analyse patrimoniale complète.
+        </div>
+      </div>
+
+      <!-- Raccourcis prompts -->
+      <div class="card">
+        <div class="card-title">Prompts de suivi rapides</div>
+        <div class="card-hint">Générez un prompt ciblé pour une question précise, basé sur vos données actuelles.</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;" id="quickPrompts">
+        </div>
+      </div>
+    </div>
+
+    <!-- COFFRE -->
+    <div class="sec" id="sec-vault">
+      <div class="main-hd"><div class="main-title">Coffre-fort</div></div>
+      <div style="background:var(--bg3);border-radius:var(--radius);padding:8px 13px;margin-bottom:.875rem;font-size:11px;color:var(--text2);">◆ Données stockées localement — jamais transmises en ligne.</div>
+      <div class="pills" id="vaultFilter">
+        <button class="pill active" onclick="fvault('all',this)">Tous</button>
+        <button class="pill" onclick="fvault('banque',this)">Banque</button>
+        <button class="pill" onclick="fvault('investissement',this)">Investissements</button>
+        <button class="pill" onclick="fvault('rib',this)">RIB / Virements</button>
+      </div>
+      <div id="vaultList"></div>
+      <div class="card"><div class="card-title">Ajouter</div>
+        <div class="form-row">
+          <div class="fg"><div class="fl">Nom</div><input id="vName" placeholder="Boursorama — Marie"/></div>
+          <div class="fg"><div class="fl">Type</div><select id="vType"><option value="banque">Compte bancaire</option><option value="investissement">Investissement</option><option value="rib">RIB / Virement</option></select></div>
+          <div class="fg"><div class="fl">Titulaire</div><input id="vOwner" placeholder="Marie"/></div>
+        </div>
+        <div class="form-row">
+          <div class="fg"><div class="fl">Identifiant</div><input id="vLogin" placeholder="email ou login"/></div>
+          <div class="fg"><div class="fl">Mot de passe</div><input type="password" id="vPassword" placeholder="••••••••"/></div>
+          <div class="fg"><div class="fl">URL</div><input id="vUrl" placeholder="https://..."/></div>
+        </div>
+        <div class="form-row">
+          <div class="fg"><div class="fl">IBAN</div><input id="vIban" placeholder="FR76 ..."/></div>
+          <div class="fg"><div class="fl">BIC</div><input id="vBic" placeholder="BNPAFRPP"/></div>
+          <div class="fg"><div class="fl">Domiciliation</div><input id="vBank" placeholder="BNP Paris"/></div>
+        </div>
+        <div class="form-row">
+          <div class="fg" style="flex:3"><div class="fl">Notes</div><input id="vNotes" placeholder="Code conseiller, infos virement, clé API..."/></div>
+          <button class="btn" onclick="addVaultEntry()">+ Ajouter</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PARAMÈTRES -->
+    <div class="sec" id="sec-settings">
+      <div class="main-hd"><div class="main-title">Paramètres</div></div>
+      <div class="card"><div class="card-title">Identité</div>
+        <div class="setting-row">
+          <div><div class="setting-lbl">Nom de l'application</div><div class="setting-sub">Affiché sur l'écran de verrouillage et la barre latérale</div></div>
+          <input id="setAppName" style="width:180px;" placeholder="Mes Finances"/>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-lbl" id="setLbl1">Prénom Personne 1</div></div>
+          <input id="setPerson1" style="width:140px;" placeholder="Thomas"/>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-lbl" id="setLbl2">Prénom Personne 2</div></div>
+          <input id="setPerson2" style="width:140px;" placeholder="Marie"/>
+        </div>
+        <div style="margin-top:10px;"><button class="btn" onclick="saveSettings()">Enregistrer</button></div>
+      </div>
+      <div class="card"><div class="card-title">Budgets mensuels par enveloppe</div>
+        <div class="card-hint">Définissez un plafond mensuel par enveloppe pour recevoir une alerte visuelle.</div>
+        <div id="budgetSettings"></div>
+      </div>
+      <div class="card"><div class="card-title">PIN</div>
+        <div class="form-row">
+          <div class="fg"><div class="fl">PIN actuel</div><input type="password" id="oldPin" placeholder="••••" maxlength="4"/></div>
+          <div class="fg"><div class="fl">Nouveau PIN</div><input type="password" id="newPin" placeholder="••••" maxlength="4"/></div>
+          <div class="fg"><div class="fl">Confirmer</div><input type="password" id="confirmPin" placeholder="••••" maxlength="4"/></div>
+          <button class="btn" onclick="changePin()">Changer</button>
+        </div>
+        <div id="pinMsg" style="font-size:11px;min-height:14px;margin-top:4px;"></div>
+      </div>
+      <div class="card"><div class="card-title">Synchronisation Google Drive</div>
+        <div class="card-hint">Synchronisez vos données chiffrées entre iPhone, PC et tous vos appareils.</div>
+        <div class="setting-row">
+          <div><div class="setting-lbl">Statut</div><div class="setting-sub" id="driveStatusLabel">Non configuré</div></div>
+          <button class="btn-outline" onclick="toggleDrive()">Configurer / Connecter</button>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-lbl">Synchroniser maintenant</div><div class="setting-sub">Forcer une sync immédiate</div></div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-outline" onclick="syncToDrive()">↑ Envoyer</button>
+            <button class="btn-outline" onclick="syncFromDrive()">↓ Recevoir</button>
+          </div>
+        </div>
+        <div style="background:var(--bg3);border-radius:var(--radius);padding:.75rem;margin-top:.5rem;">
+          <div style="font-size:11px;color:var(--text2);line-height:1.7;">
+            🔒 <strong>Chiffrement de bout en bout</strong> : vos données sont chiffrées avec votre PIN (AES-256-GCM) avant d'être envoyées sur Google Drive. Google ne peut pas lire vos données. Si vous changez de PIN, resynchronisez depuis Drive avec l'ancien PIN d'abord.
+          </div>
+        </div>
+      </div>
+      <div class="card"><div class="card-title">Données</div>
+        <div class="form-row">
+          <button class="btn" onclick="exportData()">Exporter JSON</button>
+          <button class="btn-outline" onclick="document.getElementById('impJson').click()">Importer JSON</button>
+          <input type="file" id="impJson" accept=".json" style="display:none;" onchange="importJson(event)">
+          <button class="btn-outline" style="color:var(--red);border-color:var(--red);" onclick="resetData()">Réinitialiser</button>
+        </div>
+        <div style="font-size:11px;color:var(--text3);margin-top:8px;">L'export JSON sauvegarde toutes vos données et paramètres.</div>
+      </div>
+    </div>
+
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════
+//  STATE & CONSTANTS
+// ════════════════════════════════════════════
+const SK='mf_v5', PK='mf_pin_v5', SETK='mf_set_v5';
+let state={accounts:[],expenses:[],savings:[],immo:[],vault:[],snapshots:[],goals:[]};
+let settings={appName:'Mes Finances',p1:'Thomas',p2:'Marie',budgets:{thomas:1500,marie:1200,ci:1100,cl:300,cq:1800,pm:500}};
+let charts={};
+let pendingImport=[];
+let activeFilters={env:'all',cat:'all',month:'all'};
+let vaultFilterVal='all';
+let activeWell=null;
+
+// Env config (dynamic names via settings)
+const ENV_KEYS=['thomas','marie','ci','cl','cq','pm'];
+function envLabel(k){
+  switch(k){
+    case'thomas':return settings.p1;
+    case'marie':return settings.p2;
+    case'ci':return'Commun — Immo';
+    case'cl':return'Commun — Loisirs';
+    case'cq':return'Commun — Quotidien';
+    case'pm':return'Pro — '+settings.p2;
+    default:return k;
+  }
+}
+function envBadge(k){return'badge-'+k;}
+const ENV_COLORS={thomas:'#1a4880',marie:'#443d96',ci:'#7a5010',cl:'#1a6a6a',cq:'#1a6e48',pm:'#b83232'};
+const CAT_COLORS={Logement:'#1a4880',Alimentation:'#1a6e48',Transport:'#b83232',Loisirs:'#7a5010',Santé:'#443d96',Abonnements:'#1a6a6a',Revenus:'#1a6e48',Autre:'#6b6a62'};
+
+// ════════════════════════════════════════════
+//  LOAD / SAVE
+// ════════════════════════════════════════════
+function loadAll(){
+  try{const r=localStorage.getItem(SK);if(r)state=JSON.parse(r);}catch(e){}
+  try{const s=localStorage.getItem(SETK);if(s)settings={...settings,...JSON.parse(s)};}catch(e){}
+  ['accounts','expenses','savings','immo','vault','snapshots','goals'].forEach(k=>{if(!state[k])state[k]=[];});
+  if(!state.accounts.length)loadDefaults();
+}
+function saveState(){
+  try{
+    localStorage.setItem(SK,JSON.stringify(state));
+    localStorage.setItem('mf_last_save', Date.now().toString());
+    showSave();
+    // Auto-sync to Drive if connected
+    if(driveConnected && !syncInProgress){
+      clearTimeout(window._driveDebounce);
+      window._driveDebounce = setTimeout(syncToDrive, 1500);
+    }
+  }catch(e){}
+}
+function saveSettings(){
+  settings.appName=v('setAppName')||'Mes Finances';
+  settings.p1=v('setPerson1')||'Thomas';
+  settings.p2=v('setPerson2')||'Marie';
+  // budgets
+  ENV_KEYS.forEach(k=>{const el=document.getElementById('budget_'+k);if(el)settings.budgets[k]=parseFloat(el.value)||0;});
+  try{localStorage.setItem(SETK,JSON.stringify(settings));}catch(e){}
+  applySettings();renderAll();showToast('Paramètres enregistrés');
+}
+function applySettings(){
+  const n=settings.appName;
+  document.title=n;
+  const sb=document.getElementById('sbTitle');if(sb)sb.textContent=n;
+  document.getElementById('lockTitle').textContent=n;
+  // Update dynamic pill labels
+  const pt=document.getElementById('pillThomas');if(pt)pt.textContent=settings.p1;
+  const pm=document.getElementById('pillMarie');if(pm)pm.textContent=settings.p2;
+  const ppm=document.getElementById('pillPM');if(ppm)ppm.textContent='Pro — '+settings.p2;
+  const ot=document.getElementById('optThomas');if(ot)ot.textContent=settings.p1;
+  const om=document.getElementById('optMarie');if(om)om.textContent=settings.p2;
+  const opm=document.getElementById('optPM');if(opm)opm.textContent='Pro — '+settings.p2;
+  const st=document.getElementById('savOptT');if(st)st.textContent=settings.p1;
+  const sm=document.getElementById('savOptM');if(sm)sm.textContent=settings.p2;
+  // Populate settings fields
+  const sn=document.getElementById('setAppName');if(sn&&!sn.value)sn.value=settings.appName;
+  const p1f=document.getElementById('setPerson1');if(p1f&&!p1f.value)p1f.value=settings.p1;
+  const p2f=document.getElementById('setPerson2');if(p2f&&!p2f.value)p2f.value=settings.p2;
+  // Budget settings
+  const bd=document.getElementById('budgetSettings');
+  if(bd)bd.innerHTML=ENV_KEYS.map(k=>`<div class="setting-row"><div class="setting-lbl">${envLabel(k)}</div><div style="display:flex;align-items:center;gap:6px;"><input type="number" id="budget_${k}" style="width:100px;" value="${settings.budgets[k]||0}" placeholder="0"/><span style="font-size:11px;color:var(--text3);">€/mois</span></div></div>`).join('');
+}
+function showSave(){const i=document.getElementById('saveInd');if(i){i.textContent='✓ Sauvegardé';setTimeout(()=>i.textContent='',2000);}}
+
+// ════════════════════════════════════════════
+//  DEFAULTS
+// ════════════════════════════════════════════
+function loadDefaults(){
+  state.accounts=[
+    {id:1,name:'BNP Pro — Marie',owner:'Marie',type:'Pro',balance:8400},
+    {id:2,name:'Crédit Agricole',owner:'Thomas',type:'Perso',balance:5650},
+    {id:3,name:'Boursorama',owner:'Marie',type:'Perso',balance:4100},
+    {id:4,name:'Compte joint',owner:'Commun',type:'Commun',balance:2200}
+  ];
+  state.expenses=[
+    {id:1,desc:'Loyer',cat:'Logement',env:'ci',amount:1027,date:'2026-03-01'},
+    {id:2,desc:'Courses',cat:'Alimentation',env:'cq',amount:320,date:'2026-03-05'},
+    {id:3,desc:'Essence',cat:'Transport',env:'thomas',amount:85,date:'2026-03-07'},
+    {id:4,desc:'Netflix/Spotify',cat:'Abonnements',env:'cq',amount:28,date:'2026-03-01'},
+    {id:5,desc:'Restaurant',cat:'Loisirs',env:'cl',amount:95,date:'2026-03-15'},
+    {id:6,desc:'Médecin',cat:'Santé',env:'marie',amount:50,date:'2026-03-20'},
+    {id:7,desc:'Comptable immo',cat:'Autre',env:'ci',amount:500,date:'2026-03-10'},
+    {id:8,desc:'Coiffeur',cat:'Loisirs',env:'marie',amount:65,date:'2026-03-18'},
+    {id:9,desc:'Abonnement gym',cat:'Santé',env:'thomas',amount:40,date:'2026-03-01'},
+    {id:10,desc:'Loyer',cat:'Logement',env:'ci',amount:1027,date:'2026-02-01'},
+    {id:11,desc:'Courses',cat:'Alimentation',env:'cq',amount:290,date:'2026-02-10'},
+    {id:12,desc:'Carburant',cat:'Transport',env:'thomas',amount:70,date:'2026-02-14'},
+    {id:13,desc:'Cinéma',cat:'Loisirs',env:'cl',amount:40,date:'2026-02-20'},
+    {id:14,desc:'Pharmacie',cat:'Santé',env:'marie',amount:35,date:'2026-02-22'},
+    {id:20,desc:'Loyer',cat:'Logement',env:'ci',amount:1027,date:'2026-01-01'},
+    {id:21,desc:'Courses',cat:'Alimentation',env:'cq',amount:310,date:'2026-01-08'},
+    {id:22,desc:'Taxe foncière',cat:'Logement',env:'ci',amount:900,date:'2026-01-15'}
+  ];
+  state.savings=[
+    {id:1,name:'Livret A — Marie',owner:'marie',type:'Épargne',balance:7200,target:10000,rate:3,support:'',ticker:'',platform:'',cost:0},
+    {id:2,name:'PEL commun',owner:'commun',type:'Épargne',balance:11300,target:20000,rate:2.5,support:'',ticker:'',platform:'',cost:0},
+    {id:3,name:'PEA — Thomas',owner:'thomas',type:'Investissement',balance:9800,target:30000,rate:0,support:'PEA',ticker:'',platform:'',cost:7200},
+    {id:4,name:'Bitcoin',owner:'thomas',type:'Crypto',balance:3200,target:10000,rate:0,support:'',ticker:'BTC',platform:'Ledger',cost:2100},
+    {id:5,name:'Ethereum',owner:'marie',type:'Crypto',balance:1400,target:5000,rate:0,support:'',ticker:'ETH',platform:'Binance',cost:1800},
+    {id:6,name:'Solana',owner:'thomas',type:'Crypto',balance:620,target:2000,rate:0,support:'',ticker:'SOL',platform:'Binance',cost:400}
+  ];
+  state.immo=[
+    {id:1,name:'Studio locatif Lyon',type:'loc',value:130000,rent:620,vacancy:5,apport:25000,loan:105000,rate:3.2,duration:20,loanInsur:28,tax:900,copro:60,pno:150,gli:18,compta:500,bankFees:100,unexpected:400,appreciation:1.5},
+    {id:2,name:'Appartement Marseille',type:'rp',value:320000,rent:0,vacancy:0,apport:50000,loan:270000,rate:3.8,duration:25,loanInsur:75,tax:1500,copro:120,pno:250,gli:0,compta:0,bankFees:150,unexpected:800,appreciation:2.0}
+  ];
+  state.vault=[
+    {id:1,name:'Boursorama — Marie',type:'banque',owner:'Marie',login:'marie@email.fr',password:'MonMdp123!',url:'https://boursorama.com',iban:'FR76 1090 6000 0001 2345 6789 012',bic:'BOUSFRPPXXX',bank:'Boursorama Banque',notes:'Compte courant principal'},
+    {id:2,name:'PEA — Thomas',type:'investissement',owner:'Thomas',login:'thomas@email.fr',password:'Invest2024!',url:'https://fortuneo.fr',iban:'FR76 1328 0200 0001 9876 5432 160',bic:'CCBPFRPPNAN',bank:'Fortuneo Banque',notes:'Versements le 5 du mois'},
+    {id:3,name:'RIB — Compte joint',type:'rib',owner:'Commun',login:'',password:'',url:'',iban:'FR76 3000 4000 0300 0012 3456 789',bic:'BNPAFRPPXXX',bank:'BNP Paribas Marseille',notes:'Pour virements récurrents'}
+  ];
+  state.goals=[
+    {id:1,name:'Vacances été 2027',cat:'Projet',target:8000,current:3200,date:'2027-07',color:'var(--teal)'},
+    {id:2,name:'PEL — 20 000 €',cat:'Épargne',target:20000,current:11300,date:'2028-12',color:'var(--green)'},
+    {id:3,name:'Apport bien n°3',cat:'Investissement',target:50000,current:12000,date:'2029-06',color:'var(--purple)'}
+  ];
+  state.snapshots=[
+    {month:'2025-10',totalAcc:18200,totalExp:1480,totalSav:14200,totalInv:7800,totalCrypto:3800,patBrut:470200,patNet:205200,dettes:265000,accounts:{'BNP':7800,'CA':5200,'Boursorama':3600,'Joint':1600},envTotals:{thomas:380,marie:290,ci:620,cl:80,cq:1027,pm:0}},
+    {month:'2025-11',totalAcc:19100,totalExp:1620,totalSav:15100,totalInv:8200,patBrut:472000,patNet:210200,dettes:261800,accounts:{'BNP':8000,'CA':5400,'Boursorama':3900,'Joint':1800},envTotals:{thomas:420,marie:340,ci:620,cl:120,cq:1090,pm:0}},
+    {month:'2025-12',totalAcc:20400,totalExp:2100,totalSav:15800,totalInv:8500,patBrut:474500,patNet:215500,dettes:259000,accounts:{'BNP':8200,'CA':5500,'Boursorama':4000,'Joint':2700},envTotals:{thomas:480,marie:390,ci:1027,cl:200,cq:1100,pm:0}},
+    {month:'2026-01',totalAcc:19800,totalExp:1372,totalSav:16500,totalInv:9000,patBrut:476000,patNet:219000,dettes:257000,accounts:{'BNP':8300,'CA':5600,'Boursorama':4100,'Joint':1800},envTotals:{thomas:300,marie:260,ci:1937,cl:80,cq:900,pm:0}},
+    {month:'2026-02',totalAcc:20100,totalExp:1427,totalSav:17400,totalInv:9400,patBrut:477500,patNet:223500,dettes:254000,accounts:{'BNP':8350,'CA':5600,'Boursorama':4100,'Joint':2050},envTotals:{thomas:340,marie:295,ci:1027,cl:120,cq:900,pm:0}},
+    {month:'2026-03',totalAcc:20350,totalExp:2200,totalSav:18500,totalInv:9800,patBrut:479500,patNet:227500,dettes:252000,accounts:{'BNP':8400,'CA':5650,'Boursorama':4100,'Joint':2200},envTotals:{thomas:360,marie:340,ci:1527,cl:95,cq:820,pm:0}}
+  ];
+  saveState();
+}
+
+// ════════════════════════════════════════════
+//  HELPERS
+// ════════════════════════════════════════════
+function v(id){const el=document.getElementById(id);return el?el.value:'';}
+function fmt(n,d=0){return Number(n).toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d});}
+function fmtE(n,d=0){return fmt(n,d)+' €';}
+function fmtM(m){if(!m)return'';const[y,mo]=m.split('-');return['Jan','Fév','Mar','Avr','Mai','Jun','Jul','Aoû','Sep','Oct','Nov','Déc'][parseInt(mo)-1]+' '+y;}
+function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);}
+function delItem(list,id){state[list]=state[list].filter(i=>i.id!==id);saveState();renderAll();showToast('Supprimé');}
+function mkChart(id,type,data,opts){
+  const el=document.getElementById(id);if(!el)return;
+  if(charts[id])charts[id].destroy();
+  charts[id]=new Chart(el.getContext('2d'),{type,data,options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},...opts}});
+}
+function scaleOpts(cbY,showXGrid=false){return{scales:{y:{ticks:{callback:cbY,font:{size:10}},grid:{color:'rgba(128,128,128,0.08)'}},x:{ticks:{font:{size:10}},grid:{display:showXGrid}}}};}
+
+// ════════════════════════════════════════════
+//  PIN
+// ════════════════════════════════════════════
+let pinE='';
+function getPin(){return localStorage.getItem(PK)||'1234';}
+function setPin(p){localStorage.setItem(PK,p);}
+function ep(d){
+  if(pinE.length>=4)return;pinE+=d;
+  for(let i=0;i<4;i++)document.getElementById('d'+i).classList.toggle('filled',i<pinE.length);
+  if(pinE.length===4){
+    setTimeout(()=>{
+      if(pinE===getPin()){
+        document.getElementById('lockWrap').style.display='none';
+        document.getElementById('appWrap').style.display='flex';
+        const now=new Date();
+        document.getElementById('sbDate').textContent=now.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
+        document.getElementById('dashDate').textContent=now.toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+        applySettings();renderAll();
+      }else{
+        document.getElementById('pinErr').textContent='Code incorrect.';pinE='';
+        for(let i=0;i<4;i++)document.getElementById('d'+i).classList.remove('filled');
+      }
+    },200);
+  }else document.getElementById('pinErr').textContent='';
+}
+function cpIn(){pinE=pinE.slice(0,-1);for(let i=0;i<4;i++)document.getElementById('d'+i).classList.toggle('filled',i<pinE.length);}
+function lock(){pinE='';for(let i=0;i<4;i++)document.getElementById('d'+i).classList.remove('filled');document.getElementById('pinErr').textContent='';document.getElementById('appWrap').style.display='none';document.getElementById('lockWrap').style.display='flex';}
+function changePin(){
+  const old=v('oldPin'),nw=v('newPin'),cf=v('confirmPin'),msg=document.getElementById('pinMsg');
+  if(old!==getPin()){msg.style.color='var(--red)';msg.textContent='PIN actuel incorrect.';return;}
+  if(!/^\d{4}$/.test(nw)){msg.style.color='var(--red)';msg.textContent='4 chiffres requis.';return;}
+  if(nw!==cf){msg.style.color='var(--red)';msg.textContent='Les PIN ne correspondent pas.';return;}
+  setPin(nw);msg.style.color='var(--green)';msg.textContent='PIN modifié.';
+  ['oldPin','newPin','confirmPin'].forEach(i=>document.getElementById(i).value='');
+}
+
+// ════════════════════════════════════════════
+//  NAV
+// ════════════════════════════════════════════
+function nav(name,el){
+  document.querySelectorAll('.sec').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('sec-'+name).classList.add('active');
+  if(el)el.classList.add('active');
+  const renders={advisor:()=>{renderQuickPrompts();},expenses:()=>{renderExpenses();},savings:()=>{setSavTab(activeSavTab, document.querySelector('#savSubTabs .pill.active'));renderSavings();},patrimoine:()=>{renderPatrimoine();},immo:()=>{renderImmoAll();},fiscal:()=>{renderFiscal();},history:()=>{renderHistory();},goals:()=>{renderGoals();},vault:()=>{renderVault();},settings:()=>{applySettings();}};
+  if(renders[name])renders[name]();
+}
+
+// ════════════════════════════════════════════
+//  RENDER ALL
+// ════════════════════════════════════════════
+function renderAll(){
+  renderDashboard();renderExpenses();renderSavings();renderPatrimoine();renderImmoAll();renderFiscal();renderHistory();renderGoals();renderVault();
+  populateSelects();buildMonthPills();
+}
+
+// ════════════════════════════════════════════
+//  DASHBOARD
+// ════════════════════════════════════════════
+function calcPatrimoine(){
+  const comptes=state.accounts.reduce((s,a)=>s+Number(a.balance),0);
+  const epargne=state.savings.filter(s=>s.type==='Épargne').reduce((s,a)=>s+Number(a.balance),0);
+  const invest=state.savings.filter(s=>s.type==='Investissement').reduce((s,a)=>s+Number(a.balance),0);
+  const crypto=state.savings.filter(s=>s.type==='Crypto').reduce((s,a)=>s+Number(a.balance),0);
+  const immoVal=state.immo.reduce((s,i)=>s+Number(i.value),0);
+  const dettes=state.immo.reduce((s,i)=>s+Number(i.loan),0);
+  return{comptes,epargne,invest,crypto,immoVal,dettes,brut:comptes+epargne+invest+crypto+immoVal,net:comptes+epargne+invest+crypto+immoVal-dettes};
+}
+function renderDashboard(){
+  const p=calcPatrimoine();
+  const cur=new Date().toISOString().slice(0,7);
+  const totExp=state.expenses.filter(e=>e.date.startsWith(cur)).reduce((s,e)=>s+Number(e.amount),0);
+  document.getElementById('dashMetrics').innerHTML=`
+    <div class="mc"><div class="mc-lbl">Total comptes</div><div class="mc-val">${fmtE(p.comptes)}</div><div class="mc-sub">${state.accounts.length} comptes</div></div>
+    <div class="mc"><div class="mc-lbl">Dépenses du mois</div><div class="mc-val">${fmtE(totExp)}</div></div>
+    <div class="mc"><div class="mc-lbl">Épargne</div><div class="mc-val">${fmtE(p.epargne)}</div></div>
+    <div class="mc"><div class="mc-lbl">Investissements</div><div class="mc-val">${fmtE(p.invest)}</div></div>
+    <div class="mc"><div class="mc-lbl">Crypto</div><div class="mc-val">${fmtE(p.crypto)}</div></div>
+    <div class="mc"><div class="mc-lbl">Patrimoine brut</div><div class="mc-val">${fmtE(p.brut)}</div></div>
+    <div class="mc"><div class="mc-lbl">Patrimoine net</div><div class="mc-val pos">${fmtE(p.net)}</div><div class="mc-sub neg">Dettes : ${fmtE(p.dettes)}</div></div>`;
+  const bc={Pro:'badge-pro',Perso:'badge-perso',Commun:'badge-commun'};
+  document.getElementById('accountsList').innerHTML=state.accounts.map(a=>`
+    <div class="tr"><div><div style="font-size:13px;">${a.name}</div><div style="font-size:11px;color:var(--text2);">${a.owner}</div></div>
+    <div style="display:flex;align-items:center;gap:7px;"><span class="badge ${bc[a.type]||'badge-perso'}">${a.type}</span><span style="font-size:14px;">${fmtE(a.balance)}</span><button class="btn-sm" onclick="delItem('accounts',${a.id})">×</button></div></div>`).join('')||'<div class="empty">Aucun compte.</div>';
+  // Pie by env for current month
+  const envTot={};
+  state.expenses.filter(e=>e.date.startsWith(cur)).forEach(e=>{envTot[e.env]=(envTot[e.env]||0)+Number(e.amount);});
+  const els=Object.keys(envTot),ed=els.map(k=>envTot[k]),ec=els.map(k=>ENV_COLORS[k]||'#888');
+  const etot=ed.reduce((s,v)=>s+v,0);
+  document.getElementById('dashPieLegend').innerHTML=els.map((k,i)=>`<span class="ld"><span class="ldot" style="background:${ec[i]}"></span>${envLabel(k)} ${etot?Math.round(ed[i]/etot*100):0}%</span>`).join('');
+  const ctx=document.getElementById('dashPie');
+  if(charts.dashPie)charts.dashPie.destroy();
+  if(!els.length){if(ctx)ctx.parentElement.innerHTML='<div class="empty">Aucune dépense ce mois.</div>';return;}
+  if(ctx)charts.dashPie=new Chart(ctx.getContext('2d'),{type:'doughnut',data:{labels:els.map(envLabel),datasets:[{data:ed,backgroundColor:ec,borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}});
+}
+function addAccount(){
+  const name=v('accName').trim();if(!name){showToast('Entrez un nom');return;}
+  state.accounts.push({id:Date.now(),name,owner:v('accOwner')||'—',type:v('accType'),balance:parseFloat(v('accBalance'))||0});
+  ['accName','accOwner','accBalance'].forEach(i=>document.getElementById(i).value='');
+  saveState();renderDashboard();populateSelects();showToast('Compte ajouté');
+}
+
+// ════════════════════════════════════════════
+//  EXPENSES
+// ════════════════════════════════════════════
+function buildMonthPills(){
+  const months=[...new Set(state.expenses.map(e=>e.date.slice(0,7)))].sort().reverse();
+  const mf=document.getElementById('monthFilter');
+  if(!mf)return;
+  mf.innerHTML=`<button class="pill ${activeFilters.month==='all'?'active':''}" onclick="setFilter('month','all',this)">Tous</button>`+
+    months.map(m=>`<button class="pill ${activeFilters.month===m?'active':''}" onclick="setFilter('month','${m}',this)">${fmtM(m)}</button>`).join('');
+}
+function setFilter(type,val,btn){
+  activeFilters[type]=val;
+  const group=type==='env'?'envFilter':type==='cat'?'catFilter':'monthFilter';
+  document.querySelectorAll('#'+group+' .pill').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderExpenses();
+}
+function getFilteredExpenses(){
+  return state.expenses.filter(e=>{
+    if(activeFilters.env!=='all'&&e.env!==activeFilters.env)return false;
+    if(activeFilters.cat!=='all'&&e.cat!==activeFilters.cat)return false;
+    if(activeFilters.month!=='all'&&!e.date.startsWith(activeFilters.month))return false;
+    return true;
+  });
+}
+function renderExpenses(){
+  const filtered=getFilteredExpenses();
+  const sorted=[...filtered].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const total=sorted.reduce((s,e)=>s+Number(e.amount),0);
+  document.getElementById('expCount').textContent=`— ${sorted.length} opérations · ${fmtE(total)}`;
+  // Pie by cat
+  const catTot={};sorted.forEach(e=>{catTot[e.cat]=(catTot[e.cat]||0)+Number(e.amount);});
+  const cls=Object.keys(catTot),cd=cls.map(k=>catTot[k]),cc=cls.map(k=>CAT_COLORS[k]||'#888');
+  const ctot=cd.reduce((s,v)=>s+v,0);
+  document.getElementById('expPieLegend').innerHTML=cls.map((k,i)=>`<span class="ld"><span class="ldot" style="background:${cc[i]}"></span>${k} ${ctot?Math.round(cd[i]/ctot*100):0}%</span>`).join('');
+  const pCtx=document.getElementById('expPie');
+  if(charts.expPie)charts.expPie.destroy();
+  if(pCtx&&cls.length)charts.expPie=new Chart(pCtx.getContext('2d'),{type:'doughnut',data:{labels:cls,datasets:[{data:cd,backgroundColor:cc,borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}});
+  // Bar by env
+  const envTot={};sorted.forEach(e=>{envTot[e.env]=(envTot[e.env]||0)+Number(e.amount);});
+  const eks=ENV_KEYS.filter(k=>envTot[k]>0);
+  mkChart('expEnvBar','bar',{labels:eks.map(envLabel),datasets:[{data:eks.map(k=>envTot[k]),backgroundColor:eks.map(k=>ENV_COLORS[k]),borderWidth:0,borderRadius:4}]},scaleOpts(v=>fmt(v/1000,0)+'k€'));
+  // Budget alerts
+  const curBudgetWarnings=[];
+  if(activeFilters.month==='all'||activeFilters.month===new Date().toISOString().slice(0,7)){
+    const cur=new Date().toISOString().slice(0,7);
+    ENV_KEYS.forEach(k=>{
+      const spent=state.expenses.filter(e=>e.env===k&&e.date.startsWith(cur)).reduce((s,e)=>s+Number(e.amount),0);
+      const budget=settings.budgets[k]||0;
+      if(budget>0&&spent>budget)curBudgetWarnings.push(`⚠ ${envLabel(k)} : ${fmtE(spent)} / ${fmtE(budget)} budget dépassé`);
+    });
+  }
+  // List
+  document.getElementById('expenseList').innerHTML=
+    (curBudgetWarnings.length?`<div style="background:var(--red-bg);border-radius:var(--radius);padding:8px 12px;margin-bottom:10px;font-size:12px;color:var(--red);">${curBudgetWarnings.join('<br>')}</div>`:'')+
+    (sorted.length?`<div style="display:flex;justify-content:space-between;padding:5px 0 8px;font-size:11px;color:var(--text2);border-bottom:0.5px solid var(--border);"><span></span><span>Total : ${fmtE(total)}</span></div>`:'') +
+    sorted.map(e=>`<div class="tr">
+      <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
+        <div style="width:7px;height:7px;border-radius:50%;background:${CAT_COLORS[e.cat]||'#888'};flex-shrink:0;"></div>
+        <div style="min-width:0;"><div style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${e.desc}</div>
+          <div style="font-size:10px;color:var(--text2);">${e.cat} · ${e.date}</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;margin-left:8px;">
+        <span class="badge ${envBadge(e.env)}">${envLabel(e.env)}</span>
+        <span style="font-size:13px;white-space:nowrap;">${fmtE(e.amount)}</span>
+        <button class="btn-sm" onclick="delItem('expenses',${e.id})">×</button>
+      </div></div>`).join('')||'<div class="empty">Aucune dépense pour ces filtres.</div>';
+}
+function addExpense(){
+  const desc=v('expDesc').trim(),amount=parseFloat(v('expAmount'))||0;
+  if(!desc||!amount){showToast('Description et montant requis');return;}
+  state.expenses.push({id:Date.now(),desc,cat:v('expCat'),env:v('expEnv'),amount,date:v('expDate')||new Date().toISOString().slice(0,10)});
+  ['expDesc','expAmount'].forEach(i=>document.getElementById(i).value='');
+  saveState();renderExpenses();renderDashboard();buildMonthPills();showToast('Dépense ajoutée');
+}
+
+// ---- CSV IMPORT ----
+function handleCSV(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>parseCSV(ev.target.result);r.readAsText(f,'UTF-8');e.target.value='';}
+function parseCSV(text){
+  const lines=text.split(/\r?\n/).filter(l=>l.trim());const parsed=[];
+  for(const line of lines){
+    const sep=line.includes(';')?';':',';const cols=line.split(sep).map(c=>c.replace(/^"|"$/g,'').trim());
+    if(cols.length<2)continue;let date='',desc='',amount=0;
+    for(const c of cols){if(!date&&/\d{2}[\/\-\.]\d{2}[\/\-\.]\d{2,4}/.test(c)){const p=c.split(/[\/\-\.]/);if(p.length===3){let d,m,y;if(parseInt(p[2])>31){d=p[0];m=p[1];y=p[2];}else if(parseInt(p[0])>31){y=p[0];m=p[1];d=p[2];}else{d=p[0];m=p[1];y=p[2];}y=y.length===2?'20'+y:y;date=`${y}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`;}}else if(!date&&/\d{4}-\d{2}-\d{2}/.test(c)){date=c.match(/\d{4}-\d{2}-\d{2}/)[0];}}
+    for(let i=cols.length-1;i>=0;i--){const vv=cols[i].replace(/\s/g,'').replace(',','.');if(/^-?\d+(\.\d+)?$/.test(vv)&&vv!==''){amount=parseFloat(vv);break;}}
+    let bestLen=0;for(const c of cols){if(c===date||/^-?\d+[,\.]?\d*$/.test(c.replace(/\s/g,'')))continue;if(c.length>bestLen){bestLen=c.length;desc=c;}}
+    if(!desc||!date||amount===0)continue;
+    if(/libellé|description|label|date|montant/i.test(desc))continue;
+    parsed.push({date,desc,amount:Math.abs(amount),cat:guessCategory(desc),env:'cq'});
+  }
+  if(!parsed.length){showToast('Aucune ligne reconnue');return;}
+  pendingImport=parsed;
+  let html='<div class="imp-prev"><table><tr><th>Date</th><th>Description</th><th>Catégorie</th><th>Enveloppe</th><th>Montant</th></tr>';
+  parsed.slice(0,12).forEach(p=>{html+=`<tr><td>${p.date}</td><td>${p.desc.slice(0,28)}</td><td>${p.cat}</td><td>Commun — Quotidien</td><td>${fmtE(p.amount)}</td></tr>`;});
+  if(parsed.length>12)html+=`<tr><td colspan="5" style="color:var(--text3);">… et ${parsed.length-12} autres</td></tr>`;
+  html+='</table></div>';
+  document.getElementById('importPreview').innerHTML=html;document.getElementById('importPreview').style.display='block';
+  document.getElementById('importActions').style.display='flex';document.getElementById('importCount').textContent=`${parsed.length} opération(s)`;
+}
+function guessCategory(desc){
+  const d=desc.toLowerCase();
+  if(/loyer|bail/.test(d))return'Logement';
+  if(/carrefour|leclerc|lidl|aldi|casino|intermarche|monoprix|courses/.test(d))return'Alimentation';
+  if(/sncf|ratp|uber|taxi|essence|total|bp|autoroute|parking/.test(d))return'Transport';
+  if(/netflix|spotify|amazon|abonnement|canal|free|sfr|orange|bouygues/.test(d))return'Abonnements';
+  if(/restaurant|brasserie|café|cafe|bistro|mcdonald|burger/.test(d))return'Loisirs';
+  if(/pharmacie|medecin|docteur|hopital|mutuelle/.test(d))return'Santé';
+  if(/salaire|virement recu|revenu|prime/.test(d))return'Revenus';
+  return'Autre';
+}
+function confirmImport(){pendingImport.forEach(p=>state.expenses.push({id:Date.now()+Math.random(),...p}));saveState();document.getElementById('importPreview').style.display='none';document.getElementById('importActions').style.display='none';showToast(`${pendingImport.length} dépenses importées`);pendingImport=[];renderExpenses();renderDashboard();buildMonthPills();}
+function cancelImport(){pendingImport=[];document.getElementById('importPreview').style.display='none';document.getElementById('importActions').style.display='none';}
+
+// ════════════════════════════════════════════
+//  SAVINGS
+// ════════════════════════════════════════════
+let activeSavTab = 'epargne';
+
+function setSavTab(tab, btn) {
+  activeSavTab = tab;
+  ['epargne','invest','crypto','all'].forEach(t => {
+    const el = document.getElementById('savTab-'+t);
+    if (el) el.style.display = t === tab ? 'block' : 'none';
+  });
+  document.querySelectorAll('#savSubTabs .pill').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  if (tab === 'all') { renderSavingsCharts(); }
+  renderSavings();
+}
+
+function renderSavings() {
+  const p1 = settings.p1 || 'Thomas';
+  const p2 = settings.p2 || 'Marie';
+  const ownerLbl = o => o==='thomas'?p1:o==='marie'?p2:'Commun';
+
+  const byType = { 'Épargne': [], 'Investissement': [], 'Crypto': [] };
+  state.savings.forEach(s => { if (byType[s.type]) byType[s.type].push(s); });
+
+  const totS = byType['Épargne'].reduce((t,s)=>t+Number(s.balance),0);
+  const totI = byType['Investissement'].reduce((t,s)=>t+Number(s.balance),0);
+  const totC = byType['Crypto'].reduce((t,s)=>t+Number(s.balance),0);
+  const totCost = byType['Crypto'].reduce((t,s)=>t+Number(s.cost||0),0);
+  const totPnl = totC - totCost;
+
+  // Metrics
+  document.getElementById('savingsMetrics').innerHTML = `
+    <div class="mc"><div class="mc-lbl">Épargne</div><div class="mc-val">${fmtE(totS)}</div></div>
+    <div class="mc"><div class="mc-lbl">Investissements</div><div class="mc-val">${fmtE(totI)}</div></div>
+    <div class="mc"><div class="mc-lbl">Crypto</div><div class="mc-val">${fmtE(totC)}</div><div class="mc-sub ${totPnl>=0?'pos':'neg'}">${totPnl>=0?'+':''}${fmtE(totPnl)} PnL</div></div>
+    <div class="mc"><div class="mc-lbl">Total</div><div class="mc-val">${fmtE(totS+totI+totC)}</div></div>
+    <div class="mc"><div class="mc-lbl">${p1}</div><div class="mc-val">${fmtE(state.savings.filter(s=>s.owner==='thomas').reduce((t,s)=>t+Number(s.balance),0))}</div></div>
+    <div class="mc"><div class="mc-lbl">${p2}</div><div class="mc-val">${fmtE(state.savings.filter(s=>s.owner==='marie').reduce((t,s)=>t+Number(s.balance),0))}</div></div>`;
+
+  // Render each tab list
+  renderSavList('Épargne', 'epargne', byType['Épargne'], ownerLbl);
+  renderSavList('Investissement', 'invest', byType['Investissement'], ownerLbl);
+  renderCryptoList(byType['Crypto'], ownerLbl, totC, totCost);
+
+  // Crypto metrics
+  const cm = document.getElementById('cryptoMetrics');
+  if (cm) cm.innerHTML = `
+    <div class="mc"><div class="mc-lbl">Valeur portefeuille</div><div class="mc-val">${fmtE(totC)}</div></div>
+    <div class="mc"><div class="mc-lbl">Prix de revient</div><div class="mc-val">${fmtE(totCost)}</div></div>
+    <div class="mc"><div class="mc-lbl">PnL total</div><div class="mc-val ${totPnl>=0?'pos':'neg'}">${totPnl>=0?'+':''}${fmtE(totPnl)}</div><div class="mc-sub">${totCost>0?fmt(totPnl/totCost*100,1):0}%</div></div>`;
+
+  // Update owner options
+  ['epargne','invest','crypto'].forEach(t => {
+    const os = document.querySelectorAll(`#savOwner-${t} option`);
+    os.forEach(o => { if(o.value==='thomas') o.textContent=p1; if(o.value==='marie') o.textContent=p2; });
+  });
+  if (activeSavTab === 'all') renderSavingsCharts();
+}
+
+function renderSavList(type, tab, items, ownerLbl) {
+  const el = document.getElementById('savList-'+tab);
+  if (!el) return;
+  if (!items.length) { el.innerHTML = '<div class="empty">Aucun compte. Ajoutez-en un ci-dessous.</div>'; return; }
+  el.innerHTML = items.map(s => {
+    const pct = s.target > 0 ? Math.min(100, Math.round(Number(s.balance)/Number(s.target)*100)) : null;
+    const barColor = tab==='invest' ? 'var(--blue)' : 'var(--green)';
+    const perfVal = s.rate ? Number(s.balance) * Number(s.rate) / 100 : null;
+    const support = s.support ? `<span class="badge badge-perso" style="font-size:9px;">${s.support}</span>` : '';
+    return `<div class="saving-card" id="sc-${s.id}">
+      <div class="sc-header">
+        <div style="flex:1;">
+          <div class="sc-name">${s.name} ${support}</div>
+          <div class="sc-meta">${ownerLbl(s.owner)}${s.rate?` · ${s.rate}%/an`:''}</div>
+        </div>
+        <div style="text-align:right;">
+          <div class="sc-amount" id="scamt-${s.id}">${fmtE(s.balance)}</div>
+          ${perfVal ? `<div class="sc-perf pos">+${fmtE(perfVal)}/an estimé</div>` : ''}
+        </div>
+      </div>
+      ${pct !== null ? `
+      <div style="margin-top:10px;">
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text2);margin-bottom:4px;">
+          <span>Objectif : ${fmtE(s.target)}</span><span>${pct}%</span>
+        </div>
+        <div class="prog-wrap" style="height:7px;"><div class="prog-bar" style="width:${pct}%;background:${barColor};height:7px;"></div></div>
+        <div style="font-size:10px;color:var(--text3);margin-top:3px;">Reste : ${fmtE(Math.max(0,Number(s.target)-Number(s.balance)))}</div>
+      </div>` : ''}
+      <div class="sc-actions">
+        <span style="font-size:11px;color:var(--text2);">Solde :</span>
+        <input class="edit-field" id="edit-bal-${s.id}" type="number" value="${s.balance}" placeholder="${s.balance}"/>
+        <span style="font-size:11px;color:var(--text2);">Obj :</span>
+        <input class="edit-field" id="edit-tgt-${s.id}" type="number" value="${s.target||''}" placeholder="Objectif €"/>
+        <span style="font-size:11px;color:var(--text2);">Taux :</span>
+        <input class="edit-field" id="edit-rate-${s.id}" type="number" value="${s.rate||''}" placeholder="%"/>
+        <button class="btn" style="font-size:11px;padding:4px 10px;" onclick="updateSaving(${s.id})">✓ Mettre à jour</button>
+        <button class="btn-sm" onclick="delItem('savings',${s.id})">Supprimer</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderCryptoList(items, ownerLbl, totC, totCost) {
+  const el = document.getElementById('savList-crypto');
+  if (!el) return;
+  if (!items.length) { el.innerHTML = '<div class="empty">Aucun actif crypto.</div>'; return; }
+  el.innerHTML = items.map(s => {
+    const pnl = Number(s.balance) - Number(s.cost||0);
+    const pnlPct = s.cost > 0 ? pnl/Number(s.cost)*100 : 0;
+    const portPct = totC > 0 ? Math.round(Number(s.balance)/totC*100) : 0;
+    const pct = s.target > 0 ? Math.min(100, Math.round(Number(s.balance)/Number(s.target)*100)) : null;
+    return `<div class="saving-card" id="sc-${s.id}">
+      <div class="sc-header">
+        <div style="flex:1;">
+          <div style="display:flex;align-items:center;gap:7px;">
+            <span class="sc-name">${s.name}</span>
+            ${s.ticker ? `<span class="crypto-chip">₿ ${s.ticker}</span>` : ''}
+          </div>
+          <div class="sc-meta">${ownerLbl(s.owner)}${s.platform?' · '+s.platform:''} · ${portPct}% du portefeuille</div>
+        </div>
+        <div style="text-align:right;">
+          <div class="sc-amount">${fmtE(s.balance)}</div>
+          <div class="sc-perf ${pnl>=0?'pos':'neg'}">${pnl>=0?'+':''}${fmtE(pnl)} (${fmt(pnlPct,1)}%)</div>
+        </div>
+      </div>
+      ${pct !== null ? `
+      <div style="margin-top:10px;">
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text2);margin-bottom:4px;">
+          <span>Objectif : ${fmtE(s.target)}</span><span>${pct}%</span>
+        </div>
+        <div class="prog-wrap" style="height:7px;"><div class="prog-bar" style="width:${pct}%;background:#e8a020;height:7px;"></div></div>
+        <div style="font-size:10px;color:var(--text3);margin-top:3px;">Reste : ${fmtE(Math.max(0,Number(s.target)-Number(s.balance)))}</div>
+      </div>` : ''}
+      <div class="sc-actions">
+        <span style="font-size:11px;color:var(--text2);">Valeur €</span>
+        <input class="edit-field" id="edit-bal-${s.id}" type="number" value="${s.balance}"/>
+        <span style="font-size:11px;color:var(--text2);">P.R. €</span>
+        <input class="edit-field" id="edit-cost-${s.id}" type="number" value="${s.cost||0}"/>
+        <span style="font-size:11px;color:var(--text2);">Obj €</span>
+        <input class="edit-field" id="edit-tgt-${s.id}" type="number" value="${s.target||''}"/>
+        <button class="btn" style="font-size:11px;padding:4px 10px;" onclick="updateSaving(${s.id})">✓ Mettre à jour</button>
+        <button class="btn-sm" onclick="delItem('savings',${s.id})">Supprimer</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function updateSaving(id) {
+  const s = state.savings.find(x => x.id === id);
+  if (!s) return;
+  const balEl = document.getElementById('edit-bal-'+id);
+  const tgtEl = document.getElementById('edit-tgt-'+id);
+  const rateEl = document.getElementById('edit-rate-'+id);
+  const costEl = document.getElementById('edit-cost-'+id);
+  if (balEl) s.balance = parseFloat(balEl.value) || 0;
+  if (tgtEl) s.target = parseFloat(tgtEl.value) || 0;
+  if (rateEl) s.rate = parseFloat(rateEl.value) || 0;
+  if (costEl) s.cost = parseFloat(costEl.value) || 0;
+  saveState();
+  renderSavings();
+  renderDashboard();
+  showToast('Mis à jour — '+s.name);
+}
+
+function renderSavingsCharts() {
+  const snap = state.snapshots;
+  if (snap.length) {
+    mkChart('savChart','line',{labels:snap.map(s=>fmtM(s.month)),datasets:[
+      {data:snap.map(s=>s.totalSav),borderColor:'#1a6e48',backgroundColor:'rgba(26,110,72,0.07)',fill:true,tension:.4,pointRadius:3},
+      {data:snap.map(s=>s.totalInv),borderColor:'#1a4880',backgroundColor:'rgba(26,72,128,0.07)',fill:true,tension:.4,pointRadius:3},
+      {data:snap.map(s=>s.totalCrypto||0),borderColor:'#e8a020',backgroundColor:'rgba(232,160,32,0.07)',fill:true,tension:.4,pointRadius:3}
+    ]},scaleOpts(vv=>fmt(vv/1000,0)+'k€'));
+  }
+  const pLbls=state.savings.map(s=>s.name);
+  const pData=state.savings.map(s=>Number(s.balance));
+  const pColors=state.savings.map(s=>s.type==='Crypto'?'#e8a020':s.type==='Investissement'?'#1a4880':'#1a6e48');
+  const ptot=pData.reduce((s,v)=>s+v,0);
+  document.getElementById('savPieLegend').innerHTML=pLbls.map((l,i)=>`<span class="ld"><span class="ldot" style="background:${pColors[i]}"></span>${l} ${ptot?Math.round(pData[i]/ptot*100):0}%</span>`).join('');
+  const spCtx=document.getElementById('savPie');
+  if(charts.savPie)charts.savPie.destroy();
+  if(spCtx&&pLbls.length)charts.savPie=new Chart(spCtx.getContext('2d'),{type:'doughnut',data:{labels:pLbls,datasets:[{data:pData,backgroundColor:pColors,borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}});
+}
+
+function addSavingTab(type, tab) {
+  const name = (document.getElementById('savName-'+tab)||{}).value?.trim();
+  if (!name) { showToast('Entrez un nom'); return; }
+  const s = {
+    id: Date.now(),
+    name,
+    type,
+    owner: (document.getElementById('savOwner-'+tab)||{}).value || 'commun',
+    balance: parseFloat((document.getElementById('savBalance-'+tab)||{}).value) || 0,
+    target: parseFloat((document.getElementById('savTarget-'+tab)||{}).value) || 0,
+    rate: parseFloat((document.getElementById('savRate-'+tab)||{}).value) || 0,
+    support: (document.getElementById('savSupport-'+tab)||{}).value || '',
+    ticker: (document.getElementById('savTicker-'+tab)||{}).value || '',
+    platform: (document.getElementById('savPlatform-'+tab)||{}).value || '',
+    cost: parseFloat((document.getElementById('savCost-'+tab)||{}).value) || 0,
+  };
+  state.savings.push(s);
+  ['savName-'+tab,'savBalance-'+tab,'savTarget-'+tab,'savRate-'+tab,'savTicker-'+tab,'savPlatform-'+tab,'savCost-'+tab].forEach(i=>{const el=document.getElementById(i);if(el)el.value='';});
+  saveState(); renderSavings(); renderDashboard(); showToast(type+' ajouté');
+}
+
+// Legacy compat
+function addSaving() { addSavingTab('Épargne','epargne'); }
+
+
+
+// ════════════════════════════════════════════
+//  PATRIMOINE
+// ════════════════════════════════════════════
+function renderPatrimoine(){
+  const p=calcPatrimoine();
+  const rentAn=state.immo.filter(i=>i.type==='loc').reduce((s,i)=>s+Number(i.rent)*12,0);
+  document.getElementById('patrimoineMetrics').innerHTML=`
+    <div class="mc"><div class="mc-lbl">Patrimoine brut</div><div class="mc-val">${fmtE(p.brut)}</div></div>
+    <div class="mc"><div class="mc-lbl">Dettes (CRD)</div><div class="mc-val neg">${fmtE(p.dettes)}</div></div>
+    <div class="mc"><div class="mc-lbl">Patrimoine net</div><div class="mc-val pos">${fmtE(p.net)}</div></div>
+    <div class="mc"><div class="mc-lbl">Immobilier</div><div class="mc-val">${fmtE(p.immoVal)}</div></div>
+    <div class="mc"><div class="mc-lbl">Loyers annuels</div><div class="mc-val pos">${fmtE(rentAn)}</div></div>
+    <div class="mc"><div class="mc-lbl">Rend. locatif brut</div><div class="mc-val">${p.immoVal>0?fmt(rentAn/p.immoVal*100,2):0} %</div></div>`;
+  const segs=[{l:'Comptes',v:p.comptes,c:'#1a4880'},{l:'Épargne',v:p.epargne,c:'#1a6e48'},{l:'Invest.',v:p.invest,c:'#443d96'},{l:'Crypto',v:p.crypto,c:'#e8a020'},{l:'Immobilier',v:p.immoVal,c:'#7a5010'}];
+  const tot=segs.reduce((s,x)=>s+x.v,0)||1;
+  document.getElementById('hb').innerHTML=segs.map(s=>`<div style="width:${(s.v/tot*100).toFixed(1)}%;background:${s.c};height:14px;" title="${s.l}: ${fmtE(s.v)}"></div>`).join('');
+  document.getElementById('hbLegend').innerHTML=segs.map(s=>`<span class="ld"><span class="ldot" style="background:${s.c}"></span>${s.l} ${Math.round(s.v/tot*100)}%</span>`).join('');
+  mkChart('patBar','bar',{labels:['Comptes','Épargne','Investissements','Crypto','Immobilier','Dettes'],datasets:[{data:[p.comptes,p.epargne,p.invest,p.crypto,p.immoVal,-p.dettes],backgroundColor:['#1a4880','#1a6e48','#443d96','#e8a020','#7a5010','#b83232'],borderWidth:0,borderRadius:4}]},scaleOpts(vv=>(vv<0?'-':'')+Math.abs(Math.round(vv/1000))+'k€'));
+  // Projection on longest credit duration
+  const maxDur=state.immo.reduce((mx,i)=>Math.max(mx,Number(i.duration)||0),20);
+  const projLabels=[],brutData=[],netData=[],detteData=[];
+  let currentDettes=p.dettes;
+  // simplified monthly amort across all loans
+  const allAmorts=state.immo.map(i=>buildAmortTable(Number(i.loan),Number(i.rate),Number(i.duration)*12));
+  for(let y=0;y<=maxDur;y++){
+    projLabels.push('An '+y);
+    let remDettes=0;
+    allAmorts.forEach(am=>{const m=Math.min(y*12,am.length-1);if(am[m])remDettes+=am[m].balance;});
+    const net=p.comptes+p.epargne+p.invest+p.immoVal-remDettes;
+    brutData.push(Math.round(p.comptes+p.epargne+p.invest+p.immoVal));
+    netData.push(Math.round(net));detteData.push(Math.round(remDettes));
+  }
+  mkChart('patProjection','line',{labels:projLabels,datasets:[
+    {data:brutData,borderColor:'#443d96',backgroundColor:'rgba(68,61,150,0.06)',fill:true,tension:.4,pointRadius:2},
+    {data:netData,borderColor:'#1a6e48',backgroundColor:'rgba(26,110,72,0.06)',fill:true,tension:.4,pointRadius:2},
+    {data:detteData,borderColor:'#b83232',borderDash:[4,3],tension:.4,pointRadius:1}
+  ]},scaleOpts(vv=>Math.round(vv/1000)+'k€'));
+  const typeBadge={rp:'badge-rp',loc:'badge-loc'};const typeLabel={rp:'Résidence principale',loc:'Locatif'};
+  document.getElementById('immoSummary').innerHTML=state.immo.map(i=>{
+    const cf=calcCF(i);const equity=Number(i.value)-Number(i.loan);const pct=Math.round(equity/Number(i.value)*100);
+    return `<div class="tr"><div><div style="display:flex;align-items:center;gap:6px;"><span style="font-size:13px;">${i.name}</span><span class="badge ${typeBadge[i.type]}">${typeLabel[i.type]}</span></div>
+      <div style="font-size:11px;color:var(--text2);margin-top:1px;">Valeur : ${fmtE(i.value)} · CRD : ${fmtE(i.loan)} · CF : <span style="color:${cf.cf>=0?'var(--green)':'var(--red)'}">${fmtE(cf.cf)}/mois</span></div>
+      <div class="prog-wrap" style="width:110px;height:5px;margin-top:4px;"><div class="prog-bar" style="width:${pct}%;background:var(--green)"></div></div>
+      <div style="font-size:10px;color:var(--text3);">Fonds propres ${pct}% — ${fmtE(equity)}</div></div></div>`;
+  }).join('')||'<div class="empty">Aucun bien.</div>';
+}
+
+// ════════════════════════════════════════════
+//  IMMOBILIER
+// ════════════════════════════════════════════
+function calcMonthlyPmt(loan,rate,months){if(!rate)return loan/months;const r=rate/100/12;return loan*r*Math.pow(1+r,months)/(Math.pow(1+r,months)-1);}
+function buildAmortTable(loan,rate,months){
+  const r=rate/100/12;const monthly=calcMonthlyPmt(loan,rate,months);let balance=loan;const rows=[];
+  for(let i=1;i<=months;i++){const interest=balance*r;const capital=monthly-interest;balance=Math.max(0,balance-capital);rows.push({month:i,monthly,interest,capital,balance});}
+  return rows;
+}
+function calcCF(w){
+  const rentNet=w.rent*(1-(w.vacancy||0)/100);
+  const chargesAn=(w.tax||0)+(w.copro||0)*12+(w.pno||0)+(w.gli||0)*12+(w.compta||0)+(w.bankFees||0)+(w.unexpected||0);
+  const amort=buildAmortTable(Number(w.loan)||0,Number(w.rate)||0,(Number(w.duration)||20)*12);
+  const mensCredit=amort.length?amort[0].monthly:0;
+  const assurance=w.loanInsur||0;
+  const totalSortie=mensCredit+assurance+chargesAn/12;
+  return{rentNet,chargesAn,mensCredit,assurance,totalSortie,cf:rentNet-totalSortie,amort};
+}
+function calcProj(w,amort,cf,years){
+  let capRemb=0,cfCumul=0;
+  for(let m=1;m<=years*12&&m<=amort.length;m++){capRemb+=amort[m-1].capital;cfCumul+=cf.cf;}
+  const valeur=Number(w.value)*Math.pow(1+(w.appreciation||0)/100,years);
+  const crdFinal=Math.max(0,Number(w.loan)-capRemb);
+  const equity=valeur-crdFinal;
+  const apport=w.apport||0;
+  return{capRemb,cfCumul,valeur,crdFinal,equity,enrichissement:equity-apport+cfCumul,roa:apport>0?(equity-apport+cfCumul)/apport/years*100:0};
+}
+function renderImmoAll(){
+  const sel=document.getElementById('immoSelector');
+  sel.innerHTML=state.immo.map(w=>`<button class="pill ${activeWell===w.id?'active':''}" onclick="selWell(${w.id})">${w.name}</button>`).join('');
+  if(!activeWell&&state.immo.length)activeWell=state.immo[0].id;
+  document.getElementById('immoSections').innerHTML=state.immo.map(buildWellHTML).join('');
+  document.querySelectorAll('.wsec').forEach(s=>s.style.display='none');
+  if(activeWell){const s=document.getElementById('ws-'+activeWell);if(s)s.style.display='block';}
+  renderWellCharts();
+}
+function selWell(id){
+  activeWell=id;
+  document.querySelectorAll('#immoSelector .pill').forEach((b,i)=>b.classList.toggle('active',state.immo[i]&&state.immo[i].id===id));
+  document.querySelectorAll('.wsec').forEach(s=>s.style.display='none');
+  const s=document.getElementById('ws-'+id);if(s)s.style.display='block';
+  renderWellCharts();
+}
+function buildWellHTML(w){
+  const cf=calcCF(w);
+  const p5=calcProj(w,cf.amort,cf,5);
+  const p10=calcProj(w,cf.amort,cf,10);
+  const p20=calcProj(w,cf.amort,cf,Math.min(20,w.duration));
+  const yr1=cf.amort.slice(0,12);
+  const cap1=yr1.reduce((s,r)=>s+r.capital,0),int1=yr1.reduce((s,r)=>s+r.interest,0);
+  const pct1=Math.round(cap1/(cap1+int1||1)*100);
+  let amortRows='';
+  for(let y=1;y<=w.duration;y++){
+    const sl=cf.amort.slice((y-1)*12,y*12);
+    const capY=sl.reduce((s,r)=>s+r.capital,0),intY=sl.reduce((s,r)=>s+r.interest,0);
+    const crd=sl[sl.length-1]?.balance||0,pct=Math.round(capY/(capY+intY||1)*100);
+    amortRows+=`<tr><td>An ${y}</td><td style="color:var(--green);">${fmtE(capY)}</td><td style="color:var(--red);">${fmtE(intY)}</td><td>${fmtE(crd)}</td><td>${pct}%</td>
+      <td><div style="width:60px;height:5px;background:var(--bg3);border-radius:3px;overflow:hidden;display:inline-block;vertical-align:middle;"><div style="width:${pct}%;height:5px;background:var(--green);"></div></div></td></tr>`;
+  }
+  const cfClass=cf.cf>=0?'pos':'neg';
+  return `<div class="wsec" id="ws-${w.id}">
+    <div class="mc-grid">
+      <div class="mc"><div class="mc-lbl">CF net/mois</div><div class="mc-val ${cfClass}">${fmtE(cf.cf)}</div><div class="mc-sub">${cf.cf>=0?'Autofinancé':'Effort mensuel'}</div></div>
+      <div class="mc"><div class="mc-lbl">Rendement brut</div><div class="mc-val">${w.rent>0?fmt(w.rent*12/w.value*100,2):'-'} %</div></div>
+      <div class="mc"><div class="mc-lbl">Rendement net</div><div class="mc-val">${w.rent>0?fmt((w.rent*(1-(w.vacancy||0)/100)*12-cf.chargesAn)/w.value*100,2):'-'} %</div></div>
+      <div class="mc"><div class="mc-lbl">Mensualité crédit</div><div class="mc-val">${fmtE(cf.mensCredit)}</div><div class="mc-sub">+ ${fmtE(cf.assurance)} assur.</div></div>
+      <div class="mc"><div class="mc-lbl">Charges annuelles</div><div class="mc-val">${fmtE(cf.chargesAn)}</div></div>
+      <div class="mc"><div class="mc-lbl">Capital remb. an 1</div><div class="mc-val pos">${fmtE(cap1)}</div><div class="mc-sub">${pct1}% capital</div></div>
+    </div>
+    <div class="two-col">
+      <div class="card"><div class="card-title">Cash flow détaillé — mensuel</div>
+        <div class="cf-grid">
+          <div>
+            <div class="sec-label">Entrées</div>
+            <div class="cf-item"><span class="cf-lbl">Loyer brut</span><span class="pos">${fmtE(w.rent)}</span></div>
+            <div class="cf-item"><span class="cf-lbl">− Vacance ${w.vacancy||0}%</span><span class="neg">− ${fmtE(w.rent*(w.vacancy||0)/100)}</span></div>
+            <div class="cf-item" style="font-weight:500;border-top:0.5px solid var(--border);padding-top:5px;margin-top:3px;"><span>Loyer net</span><span class="pos">${fmtE(cf.rentNet)}</span></div>
+          </div>
+          <div>
+            <div class="sec-label">Sorties</div>
+            <div class="cf-item"><span class="cf-lbl">Mensualité crédit</span><span class="neg">${fmtE(cf.mensCredit)}</span></div>
+            <div class="cf-item"><span class="cf-lbl">Assurance empr.</span><span class="neg">${fmtE(cf.assurance)}</span></div>
+            <div class="cf-item"><span class="cf-lbl">Taxe foncière</span><span class="neg">${fmtE((w.tax||0)/12)}</span></div>
+            <div class="cf-item"><span class="cf-lbl">Charges copro</span><span class="neg">${fmtE(w.copro||0)}</span></div>
+            <div class="cf-item"><span class="cf-lbl">PNO</span><span class="neg">${fmtE((w.pno||0)/12)}</span></div>
+            <div class="cf-item"><span class="cf-lbl">GLI</span><span class="neg">${fmtE(w.gli||0)}</span></div>
+            <div class="cf-item"><span class="cf-lbl">Comptable</span><span class="neg">${fmtE((w.compta||0)/12)}</span></div>
+            <div class="cf-item"><span class="cf-lbl">Frais bancaires</span><span class="neg">${fmtE((w.bankFees||0)/12)}</span></div>
+            <div class="cf-item"><span class="cf-lbl">Imprévus</span><span class="neg">${fmtE((w.unexpected||0)/12)}</span></div>
+            <div class="cf-item" style="font-weight:500;border-top:0.5px solid var(--border);padding-top:5px;margin-top:3px;"><span>Total sorties</span><span class="neg">${fmtE(cf.totalSortie)}</span></div>
+          </div>
+        </div>
+        <div style="margin-top:1rem;padding-top:1rem;border-top:0.5px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:14px;font-style:italic;">Cash flow net mensuel</span>
+          <span style="font-size:20px;color:${cf.cf>=0?'var(--green)':'var(--red)'};">${fmtE(cf.cf)}/mois</span>
+        </div>
+      </div>
+      <div class="card"><div class="card-title">Enrichissement — 3 horizons</div>
+        <div class="horizon-grid">
+          <div class="hcard"><div class="hcard-yr">5 ans</div><div class="hcard-val ${p5.enrichissement>=0?'pos':'neg'}">${fmtE(p5.enrichissement)}</div><div class="hcard-sub">Cap. remb. : ${fmtE(p5.capRemb)}</div><div class="hcard-sub">CF cumulé : ${fmtE(p5.cfCumul)}</div><div class="hcard-sub">ROE/an : ${fmt(p5.roa,1)}%</div></div>
+          <div class="hcard"><div class="hcard-yr">10 ans</div><div class="hcard-val ${p10.enrichissement>=0?'pos':'neg'}">${fmtE(p10.enrichissement)}</div><div class="hcard-sub">Cap. remb. : ${fmtE(p10.capRemb)}</div><div class="hcard-sub">CF cumulé : ${fmtE(p10.cfCumul)}</div><div class="hcard-sub">ROE/an : ${fmt(p10.roa,1)}%</div></div>
+          <div class="hcard"><div class="hcard-yr">${Math.min(20,w.duration)} ans</div><div class="hcard-val ${p20.enrichissement>=0?'pos':'neg'}">${fmtE(p20.enrichissement)}</div><div class="hcard-sub">Cap. remb. : ${fmtE(p20.capRemb)}</div><div class="hcard-sub">CF cumulé : ${fmtE(p20.cfCumul)}</div><div class="hcard-sub">ROE/an : ${fmt(p20.roa,1)}%</div></div>
+        </div>
+        <div class="ch-lg"><canvas id="wE-${w.id}"></canvas></div>
+        <div class="legend" style="margin-top:6px;">
+          <span class="ld"><span class="ldot" style="background:#443d96"></span>Enrichissement</span>
+          <span class="ld"><span class="ldot" style="background:#1a6e48"></span>Capital remb.</span>
+          <span class="ld"><span class="ldot" style="background:#1a4880"></span>CF cumulé</span>
+          <span class="ld"><span class="ldot" style="background:#7a5010"></span>Plus-value</span>
+        </div>
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="card"><div class="card-title">Capital vs intérêts — évolution annuelle</div>
+        <div class="ch"><canvas id="wA-${w.id}"></canvas></div>
+        <div class="legend" style="margin-top:6px;"><span class="ld"><span class="ldot" style="background:var(--green)"></span>Capital</span><span class="ld"><span class="ldot" style="background:var(--red)"></span>Intérêts</span></div>
+      </div>
+      <div class="card"><div class="card-title">Tableau d'amortissement</div>
+        <div style="overflow-x:auto;max-height:280px;overflow-y:auto;">
+          <table class="at"><tr><th>Année</th><th>Capital</th><th>Intérêts</th><th>CRD</th><th>%Cap</th><th>Jauge</th></tr>${amortRows}</table>
+        </div>
+      </div>
+    </div>
+    <div style="text-align:right;margin-bottom:.875rem;"><button class="btn-sm" onclick="delWell(${w.id})">Supprimer ce bien</button></div>
+  </div>`;
+}
+function renderWellCharts(){
+  if(!activeWell)return;const w=state.immo.find(x=>x.id===activeWell);if(!w)return;
+  const cf=calcCF(w);
+  const yrs=[],enD=[],capD=[],cfD=[],pvD=[];
+  for(let y=1;y<=w.duration;y++){
+    const p=calcProj(w,cf.amort,cf,y);yrs.push('An '+y);enD.push(Math.round(p.enrichissement));capD.push(Math.round(p.capRemb));cfD.push(Math.round(p.cfCumul));pvD.push(Math.round(p.valeur-w.value));
+  }
+  const eCtx=document.getElementById('wE-'+w.id);
+  if(eCtx){if(charts['we'+w.id])charts['we'+w.id].destroy();charts['we'+w.id]=new Chart(eCtx.getContext('2d'),{type:'line',data:{labels:yrs,datasets:[{data:enD,borderColor:'#443d96',backgroundColor:'rgba(68,61,150,0.07)',fill:true,tension:.4,pointRadius:2,borderWidth:2},{data:capD,borderColor:'#1a6e48',tension:.4,pointRadius:1,borderWidth:1.5,borderDash:[4,3]},{data:cfD,borderColor:'#1a4880',tension:.4,pointRadius:1,borderWidth:1.5,borderDash:[4,3]},{data:pvD,borderColor:'#7a5010',tension:.4,pointRadius:1,borderWidth:1.5,borderDash:[4,3]}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},interaction:{mode:'index',intersect:false},scales:{y:{ticks:{callback:vv=>(vv>=0?'':'-')+Math.abs(Math.round(vv/1000))+'k€',font:{size:10}},grid:{color:'rgba(128,128,128,0.08)'}},x:{ticks:{font:{size:10},maxTicksLimit:12},grid:{display:false}}}}});}
+  const aCtx=document.getElementById('wA-'+w.id);
+  if(aCtx){
+    const capYD=[],intYD=[],ylbs=[];
+    for(let y=1;y<=w.duration;y++){const sl=cf.amort.slice((y-1)*12,y*12);ylbs.push(''+y);capYD.push(Math.round(sl.reduce((s,r)=>s+r.capital,0)));intYD.push(Math.round(sl.reduce((s,r)=>s+r.interest,0)));}
+    if(charts['wa'+w.id])charts['wa'+w.id].destroy();
+    charts['wa'+w.id]=new Chart(aCtx.getContext('2d'),{type:'bar',data:{labels:ylbs,datasets:[{data:capYD,backgroundColor:'#1a6e48',stack:'a',borderWidth:0},{data:intYD,backgroundColor:'#b83232',stack:'a',borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{stacked:true,ticks:{font:{size:9},maxTicksLimit:20},grid:{display:false}},y:{stacked:true,ticks:{callback:vv=>Math.round(vv/1000)+'k€',font:{size:10}},grid:{color:'rgba(128,128,128,0.08)'}}}}});
+  }
+}
+function addWell(){
+  const name=v('wName').trim();if(!name){showToast('Entrez un nom');return;}
+  const w={id:Date.now(),name,type:v('wType'),value:parseFloat(v('wValue'))||0,rent:parseFloat(v('wRent'))||0,vacancy:parseFloat(v('wVacancy'))||5,apport:parseFloat(v('wApport'))||0,loan:parseFloat(v('wLoan'))||0,rate:parseFloat(v('wRate'))||0,duration:parseInt(v('wDuration'))||20,loanInsur:parseFloat(v('wLoanInsur'))||0,tax:parseFloat(v('wTax'))||0,copro:parseFloat(v('wCopro'))||0,pno:parseFloat(v('wPno'))||0,gli:parseFloat(v('wGli'))||0,compta:parseFloat(v('wCompta'))||0,bankFees:parseFloat(v('wBankFees'))||0,unexpected:parseFloat(v('wUnexpected'))||0,appreciation:parseFloat(v('wAppreciation'))||1.5};
+  state.immo.push(w);saveState();activeWell=w.id;renderImmoAll();renderDashboard();showToast('Bien ajouté');
+  ['wName','wValue','wRent','wApport','wLoan','wRate','wDuration','wLoanInsur','wTax','wCopro','wPno','wGli','wCompta','wBankFees','wUnexpected'].forEach(i=>document.getElementById(i).value='');
+}
+function delWell(id){state.immo=state.immo.filter(w=>w.id!==id);saveState();activeWell=state.immo.length?state.immo[0].id:null;renderImmoAll();renderDashboard();showToast('Bien supprimé');}
+
+// ════════════════════════════════════════════
+//  FISCAL
+// ════════════════════════════════════════════
+function renderFiscal(){
+  const locImmo=state.immo.filter(i=>i.type==='loc');
+  const year=new Date().getFullYear();
+  let totalLoyers=0,totalInteret=0,totalAssurEmpr=0,totalTax=0,totalCopro=0,totalPno=0,totalGli=0,totalCompta=0,totalBankFees=0,totalCharges=0;
+  const rows=locImmo.map(w=>{
+    const cf=calcCF(w);const yr1=cf.amort.slice(0,12);
+    const intAn=yr1.reduce((s,r)=>s+r.interest,0);
+    const loyersAn=w.rent*(1-(w.vacancy||0)/100)*12;
+    const chargesAn=(w.tax||0)+(w.copro||0)*12+(w.pno||0)+(w.gli||0)*12+(w.compta||0)+(w.bankFees||0)+(w.unexpected||0)+intAn+(w.loanInsur||0)*12;
+    const resultat=loyersAn-chargesAn;
+    totalLoyers+=loyersAn;totalInteret+=intAn;totalAssurEmpr+=(w.loanInsur||0)*12;
+    totalTax+=(w.tax||0);totalCopro+=(w.copro||0)*12;totalPno+=(w.pno||0);totalGli+=(w.gli||0)*12;
+    totalCompta+=(w.compta||0);totalBankFees+=(w.bankFees||0);totalCharges+=chargesAn;
+    return{name:w.name,loyersAn,intAn,chargesAn,resultat,w};
+  });
+  totalCharges=totalInteret+totalAssurEmpr+totalTax+totalCopro+totalPno+totalGli+totalCompta+totalBankFees;
+  const totalResultat=totalLoyers-totalCharges;
+  document.getElementById('fiscalMetrics').innerHTML=`
+    <div class="mc"><div class="mc-lbl">Revenus locatifs ${year}</div><div class="mc-val">${fmtE(totalLoyers)}</div></div>
+    <div class="mc"><div class="mc-lbl">Charges déductibles</div><div class="mc-val neg">${fmtE(totalCharges)}</div></div>
+    <div class="mc"><div class="mc-lbl">Résultat foncier</div><div class="mc-val ${totalResultat>=0?'pos':'neg'}">${fmtE(totalResultat)}</div><div class="mc-sub">${totalResultat<0?'Déficit foncier reportable':'Bénéfice imposable'}</div></div>
+    <div class="mc"><div class="mc-lbl">Intérêts d'emprunt</div><div class="mc-val">${fmtE(totalInteret)}</div></div>
+    <div class="mc"><div class="mc-lbl">Taxe foncière</div><div class="mc-val">${fmtE(totalTax)}</div></div>
+    <div class="mc"><div class="mc-lbl">Biens concernés</div><div class="mc-val">${locImmo.length}</div></div>`;
+  let html=`<table class="ftable"><tr><th>Bien</th><th>Loyers nets</th><th>Intérêts</th><th>Charges totales</th><th>Résultat foncier</th></tr>`;
+  rows.forEach(r=>{html+=`<tr><td>${r.name}</td><td class="pos">${fmtE(r.loyersAn)}</td><td class="neg">${fmtE(r.intAn)}</td><td class="neg">${fmtE(r.chargesAn)}</td><td class="${r.resultat>=0?'pos':'neg'}">${fmtE(r.resultat)}</td></tr>`;});
+  html+=`<tr><td>Total ${year}</td><td class="pos">${fmtE(totalLoyers)}</td><td class="neg">${fmtE(totalInteret)}</td><td class="neg">${fmtE(totalCharges)}</td><td class="${totalResultat>=0?'pos':'neg'}">${fmtE(totalResultat)}</td></tr></table>`;
+  document.getElementById('fiscalTable').innerHTML=html;
+  document.getElementById('fiscalDetails').innerHTML=!locImmo.length?'<div class="empty">Aucun bien locatif.</div>':`
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
+      <div class="tr"><span class="cf-lbl">Intérêts d'emprunt</span><span class="neg">${fmtE(totalInteret)}</span></div>
+      <div class="tr"><span class="cf-lbl">Assurance emprunteur</span><span class="neg">${fmtE(totalAssurEmpr)}</span></div>
+      <div class="tr"><span class="cf-lbl">Taxe foncière</span><span class="neg">${fmtE(totalTax)}</span></div>
+      <div class="tr"><span class="cf-lbl">Charges de copropriété</span><span class="neg">${fmtE(totalCopro)}</span></div>
+      <div class="tr"><span class="cf-lbl">Assurance PNO</span><span class="neg">${fmtE(totalPno)}</span></div>
+      <div class="tr"><span class="cf-lbl">GLI</span><span class="neg">${fmtE(totalGli)}</span></div>
+      <div class="tr"><span class="cf-lbl">Frais de comptabilité</span><span class="neg">${fmtE(totalCompta)}</span></div>
+      <div class="tr"><span class="cf-lbl">Frais bancaires</span><span class="neg">${fmtE(totalBankFees)}</span></div>
+      <div class="tr" style="border-top:0.5px solid var(--border2);"><span style="font-weight:500;">Total déductible</span><span class="neg" style="font-weight:500;">${fmtE(totalCharges)}</span></div>
+    </div>`;
+}
+
+// ════════════════════════════════════════════
+//  HISTORIQUE
+// ════════════════════════════════════════════
+function takeSnapshot(){
+  const month=v('snapMonth');if(!month){showToast('Choisissez un mois');return;}
+  const p=calcPatrimoine();
+  const totExp=state.expenses.filter(e=>e.date.startsWith(month)).reduce((s,e)=>s+Number(e.amount),0);
+  const accObj={};state.accounts.forEach(a=>{accObj[a.name.split(' — ')[0].slice(0,12)]=Number(a.balance);});
+  const envTotals={};ENV_KEYS.forEach(k=>{envTotals[k]=state.expenses.filter(e=>e.env===k&&e.date.startsWith(month)).reduce((s,e)=>s+Number(e.amount),0);});
+  const totCrypto=state.savings.filter(s=>s.type==='Crypto').reduce((t,s)=>t+Number(s.balance),0);const snap={month,totalAcc:state.accounts.reduce((s,a)=>s+Number(a.balance),0),totalExp:totExp,totalSav:p.epargne,totalInv:p.invest,totalCrypto:totCrypto,patBrut:p.brut,patNet:p.net,dettes:p.dettes,accounts:accObj,envTotals};
+  const idx=state.snapshots.findIndex(s=>s.month===month);
+  if(idx>=0)state.snapshots[idx]=snap;else state.snapshots.push(snap);
+  state.snapshots.sort((a,b)=>a.month.localeCompare(b.month));
+  saveState();renderHistory();showToast('Snapshot — '+fmtM(month));
+}
+function renderHistory(){
+  const snap=state.snapshots;
+  if(!snap.length){['histExp','histSav','histPat','histAcc','histEnv'].forEach(id=>{const el=document.getElementById(id);if(el)el.parentElement.innerHTML='<div class="empty">Aucun historique.</div>';});document.getElementById('histTable').innerHTML='<div class="empty">Enregistrez un snapshot.</div>';return;}
+  const labels=snap.map(s=>fmtM(s.month));
+  const so=scaleOpts(vv=>fmt(vv/1000,0)+'k€');
+  mkChart('histExp','bar',{labels,datasets:[{data:snap.map(s=>s.totalExp),backgroundColor:'#b83232',borderRadius:4,borderWidth:0}]},so);
+  mkChart('histSav','line',{labels,datasets:[{data:snap.map(s=>s.totalSav),borderColor:'#1a6e48',backgroundColor:'rgba(26,110,72,0.07)',fill:true,tension:.4,pointRadius:3},{data:snap.map(s=>s.totalInv),borderColor:'#1a4880',backgroundColor:'rgba(26,72,128,0.07)',fill:true,tension:.4,pointRadius:3}]},so);
+  mkChart('histPat','line',{labels,datasets:[{data:snap.map(s=>s.patBrut),borderColor:'#443d96',backgroundColor:'rgba(68,61,150,0.06)',fill:true,tension:.4,pointRadius:3},{data:snap.map(s=>s.patNet),borderColor:'#1a6e48',backgroundColor:'rgba(26,110,72,0.06)',fill:true,tension:.4,pointRadius:3},{data:snap.map(s=>s.dettes),borderColor:'#b83232',borderDash:[4,3],tension:.4,pointRadius:2}]},scaleOpts(vv=>Math.round(vv/1000)+'k€'));
+  const allAccKeys=[...new Set(snap.flatMap(s=>Object.keys(s.accounts||{})))];
+  const aColors=['#1a4880','#1a6e48','#7a5010','#443d96','#b83232','#1a6a6a'];
+  const hAccEl=document.getElementById('histAcc');
+  if(hAccEl){if(charts.histAcc)charts.histAcc.destroy();charts.histAcc=new Chart(hAccEl.getContext('2d'),{type:'bar',data:{labels,datasets:allAccKeys.map((k2,i)=>({label:k2,data:snap.map(s=>(s.accounts||{})[k2]||0),backgroundColor:aColors[i%aColors.length],borderRadius:2,borderWidth:0,stack:'a'}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,labels:{font:{size:10},boxWidth:9,padding:8}}},scales:{y:{stacked:true,ticks:{callback:vv=>fmt(vv/1000,0)+'k€',font:{size:10}},grid:{color:'rgba(128,128,128,0.08)'}},x:{stacked:true,ticks:{font:{size:10}},grid:{display:false}}}}});}
+  // Env stacked
+  const envSnaps=snap.filter(s=>s.envTotals);
+  if(envSnaps.length){
+    mkChart('histEnv','bar',{labels:envSnaps.map(s=>fmtM(s.month)),datasets:ENV_KEYS.map(k=>({label:envLabel(k),data:envSnaps.map(s=>(s.envTotals||{})[k]||0),backgroundColor:ENV_COLORS[k],borderRadius:2,borderWidth:0,stack:'a'}))},{...scaleOpts(vv=>fmt(vv/1000,0)+'k€'),plugins:{legend:{display:true,labels:{font:{size:10},boxWidth:9,padding:8}}}});
+  }
+  // Table
+  let html='<table style="width:100%;border-collapse:collapse;font-size:11px;"><tr style="background:var(--bg3);"><th style="padding:5px 7px;text-align:left;font-weight:500;">Mois</th><th style="padding:5px 7px;text-align:right;">Dépenses</th><th style="padding:5px 7px;text-align:right;">Épargne</th><th style="padding:5px 7px;text-align:right;">Invest.</th><th style="padding:5px 7px;text-align:right;">Pat. net</th><th style="padding:5px 7px;text-align:right;">Dettes</th></tr>';
+  [...snap].reverse().forEach(s=>{html+=`<tr style="border-bottom:0.5px solid var(--border);"><td style="padding:4px 7px;">${fmtM(s.month)}</td><td style="padding:4px 7px;text-align:right;">${fmtE(s.totalExp)}</td><td style="padding:4px 7px;text-align:right;">${fmtE(s.totalSav)}</td><td style="padding:4px 7px;text-align:right;">${fmtE(s.totalInv)}</td><td style="padding:4px 7px;text-align:right;color:var(--green);">${fmtE(s.patNet)}</td><td style="padding:4px 7px;text-align:right;color:var(--red);">${fmtE(s.dettes)}</td></tr>`;});
+  document.getElementById('histTable').innerHTML=html+'</table>';
+}
+
+// ════════════════════════════════════════════
+//  OBJECTIFS
+// ════════════════════════════════════════════
+function renderGoals(){
+  const totalTarget=state.goals.reduce((s,g)=>s+Number(g.target),0);
+  const totalCurrent=state.goals.reduce((s,g)=>s+Number(g.current),0);
+  const pct=totalTarget>0?Math.round(totalCurrent/totalTarget*100):0;
+  document.getElementById('goalsMetrics').innerHTML=`
+    <div class="mc"><div class="mc-lbl">Objectifs actifs</div><div class="mc-val">${state.goals.length}</div></div>
+    <div class="mc"><div class="mc-lbl">Total objectifs</div><div class="mc-val">${fmtE(totalTarget)}</div></div>
+    <div class="mc"><div class="mc-lbl">Épargné / objectifs</div><div class="mc-val">${fmtE(totalCurrent)}</div><div class="mc-sub">${pct}% atteint</div></div>`;
+  document.getElementById('goalsList').innerHTML=state.goals.map(g=>{
+    const gPct=g.target>0?Math.min(100,Math.round(Number(g.current)/Number(g.target)*100)):0;
+    const remaining=Math.max(0,Number(g.target)-Number(g.current));
+    const monthsLeft=g.date?Math.max(1,Math.round((new Date(g.date+'-01')-new Date())/(1000*60*60*24*30))):null;
+    const monthly=monthsLeft?remaining/monthsLeft:null;
+    return `<div class="goal-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+        <div>
+          <div class="goal-name">${g.name}</div>
+          <div class="goal-meta">${g.cat}${g.date?' · Échéance : '+fmtM(g.date):''}</div>
+        </div>
+        <button class="btn-sm" onclick="delItem('goals',${g.id})">×</button>
+      </div>
+      <div class="goal-bar-wrap"><div style="width:${gPct}%;background:${g.color};height:8px;border-radius:3px;transition:width .4s;"></div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
+        <div class="goal-pct">${fmtE(g.current)} / ${fmtE(g.target)} — ${gPct}%</div>
+        ${monthly?`<div class="goal-pct">≈ ${fmtE(monthly)}/mois</div>`:''}
+      </div>
+      <div style="margin-top:8px;display:flex;gap:6px;align-items:center;">
+        <span style="font-size:11px;color:var(--text2);">Mettre à jour :</span>
+        <input type="number" id="gupd-${g.id}" placeholder="${g.current}" style="width:100px;font-size:11px;padding:4px 7px;"/>
+        <button class="btn" style="font-size:11px;padding:4px 10px;" onclick="updateGoal(${g.id})">OK</button>
+      </div>
+    </div>`;
+  }).join('')||'<div class="empty">Aucun objectif.</div>';
+  // Radar / horizontal bar
+  if(state.goals.length){
+    const gLabels=state.goals.map(g=>g.name.slice(0,16));
+    const gData=state.goals.map(g=>g.target>0?Math.min(100,Math.round(Number(g.current)/Number(g.target)*100)):0);
+    const gColors=state.goals.map(g=>g.color);
+    mkChart('goalsChart','bar',{labels:gLabels,datasets:[{data:gData,backgroundColor:gColors,borderWidth:0,borderRadius:4}]},{indexAxis:'y',...scaleOpts(vv=>vv+'%'),scales:{x:{max:100,ticks:{callback:vv=>vv+'%',font:{size:10}},grid:{color:'rgba(128,128,128,0.08)'}},y:{ticks:{font:{size:11}},grid:{display:false}}}});
+  }
+}
+function addGoal(){
+  const name=v('goalName').trim();if(!name){showToast('Entrez un nom');return;}
+  state.goals.push({id:Date.now(),name,cat:v('goalCat'),target:parseFloat(v('goalTarget'))||0,current:parseFloat(v('goalCurrent'))||0,date:v('goalDate'),color:v('goalColor')});
+  ['goalName','goalTarget','goalCurrent','goalDate'].forEach(i=>document.getElementById(i).value='');
+  saveState();renderGoals();showToast('Objectif ajouté');
+}
+function updateGoal(id){
+  const el=document.getElementById('gupd-'+id);if(!el)return;
+  const val=parseFloat(el.value);if(isNaN(val))return;
+  const g=state.goals.find(x=>x.id===id);if(g){g.current=val;saveState();renderGoals();showToast('Objectif mis à jour');}
+}
+
+// ════════════════════════════════════════════
+//  VAULT
+// ════════════════════════════════════════════
+function renderVault(){
+  const tl={banque:'Compte bancaire',investissement:'Investissement',rib:'RIB / Virement'};
+  const filtered=vaultFilterVal==='all'?state.vault:state.vault.filter(v=>v.type===vaultFilterVal);
+  document.getElementById('vaultList').innerHTML=filtered.map(v=>`
+    <div class="vault-card">
+      <div class="vault-hd" onclick="tvault(${v.id})">
+        <div><div style="font-size:13px;font-weight:500;">${v.name}</div><div style="font-size:10px;color:var(--text2);">${tl[v.type]||v.type} · ${v.owner}</div></div>
+        <div style="display:flex;gap:6px;align-items:center;"><span style="font-size:15px;">${v.type==='rib'?'🏦':v.type==='investissement'?'📈':'🏛️'}</span><button class="btn-sm" onclick="event.stopPropagation();delItem('vault',${v.id})">×</button></div>
+      </div>
+      <div class="vault-body" id="vb-${v.id}" style="display:none;">
+        ${v.iban?`<div class="vf"><span class="vfl">IBAN</span><span class="vfv">${v.iban}<button class="copy-btn" onclick="cp('${v.iban}')">Copier</button></span></div>`:''}
+        ${v.bic?`<div class="vf"><span class="vfl">BIC/SWIFT</span><span class="vfv">${v.bic}<button class="copy-btn" onclick="cp('${v.bic}')">Copier</button></span></div>`:''}
+        ${v.bank?`<div class="vf"><span class="vfl">Domiciliation</span><span class="vfv">${v.bank}</span></div>`:''}
+        ${v.login?`<div class="vf"><span class="vfl">Identifiant</span><span class="vfv">${v.login}<button class="copy-btn" onclick="cp('${v.login}')">Copier</button></span></div>`:''}
+        ${v.password?`<div class="vf"><span class="vfl">Mot de passe</span><span class="vfv"><span class="masked" id="pw-${v.id}">${v.password}</span><button class="reveal-btn" onclick="togglePw('pw-${v.id}',this)">Afficher</button><button class="copy-btn" onclick="cp('${v.password}')">Copier</button></span></div>`:''}
+        ${v.url?`<div class="vf"><span class="vfl">Accès</span><span class="vfv"><a href="${v.url}">${v.url}</a></span></div>`:''}
+        ${v.notes?`<div class="vf"><span class="vfl">Notes</span><span class="vfv" style="color:var(--text2);">${v.notes}</span></div>`:''}
+      </div>
+    </div>`).join('')||'<div class="empty">Aucune entrée.</div>';
+}
+function tvault(id){const b=document.getElementById('vb-'+id);if(b)b.style.display=b.style.display==='none'?'block':'none';}
+function togglePw(id,btn){const el=document.getElementById(id);if(!el)return;const m=el.classList.contains('masked');el.classList.toggle('masked',!m);btn.textContent=m?'Masquer':'Afficher';}
+function cp(t){navigator.clipboard.writeText(t).then(()=>showToast('Copié !')).catch(()=>showToast('Impossible'));}
+function fvault(type,btn){vaultFilterVal=type;document.querySelectorAll('#vaultFilter .pill').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderVault();}
+function addVaultEntry(){
+  const name=v('vName').trim();if(!name){showToast('Entrez un nom');return;}
+  state.vault.push({id:Date.now(),name,type:v('vType'),owner:v('vOwner'),login:v('vLogin'),password:v('vPassword'),url:v('vUrl'),iban:v('vIban'),bic:v('vBic'),bank:v('vBank'),notes:v('vNotes')});
+  ['vName','vOwner','vLogin','vPassword','vUrl','vIban','vBic','vBank','vNotes'].forEach(i=>document.getElementById(i).value='');
+  saveState();renderVault();showToast('Entrée ajoutée');
+}
+
+// ════════════════════════════════════════════
+//  UTILS
+// ════════════════════════════════════════════
+function populateSelects(){
+  const exp=document.getElementById('expAccount');
+  // already handled inline; just ensure account select exists if needed
+}
+function exportData(){const b=new Blob([JSON.stringify({state,settings},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mes-finances-backup.json';a.click();showToast('Export téléchargé');}
+function importJson(e){
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();r.onload=ev=>{try{const d=JSON.parse(ev.target.result);if(d.state&&d.state.accounts){state=d.state;if(d.settings)settings={...settings,...d.settings};saveState();applySettings();renderAll();showToast('Données importées');}else if(d.accounts){state=d;saveState();renderAll();showToast('Données importées');}}catch(err){showToast('JSON invalide');}};
+  r.readAsText(f);e.target.value='';
+}
+function resetData(){if(confirm('Réinitialiser toutes les données ?')){localStorage.removeItem(SK);loadDefaults();renderAll();showToast('Réinitialisé');}}
+
+
+// ════════════════════════════════════════════
+//  ANALYSE IA
+// ════════════════════════════════════════════
+function generatePrompt() {
+  const p = calcPatrimoine();
+  const opts = {
+    patrimoine: document.getElementById('opt-patrimoine').checked,
+    depenses:   document.getElementById('opt-depenses').checked,
+    immo:       document.getElementById('opt-immo').checked,
+    fiscal:     document.getElementById('opt-fiscal').checked,
+    epargne:    document.getElementById('opt-epargne').checked,
+    objectifs:  document.getElementById('opt-objectifs').checked,
+  };
+  const ctx = document.getElementById('advisorContext').value.trim();
+  const now = new Date().toLocaleDateString('fr-FR', {month:'long', year:'numeric'});
+  const p1 = settings.p1 || 'Personne 1';
+  const p2 = settings.p2 || 'Personne 2';
+
+  let prompt = '';
+
+  // === INTRO ===
+  prompt += `Tu es un conseiller en gestion de patrimoine indépendant (CGP) expert. Voici la situation financière complète et détaillée d'un couple (${p1} & ${p2}) en ${now}. Analyse l'ensemble de ces données et fournis une analyse structurée, des recommandations concrètes et des points d'attention prioritaires, comme tu le ferais lors d'un bilan patrimonial complet.\n\n`;
+  prompt += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
+  prompt += `SITUATION PATRIMONIALE COMPLÈTE\n`;
+  prompt += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+
+  // === PATRIMOINE GLOBAL ===
+  if (opts.patrimoine) {
+    prompt += `## 1. BILAN PATRIMONIAL GLOBAL\n\n`;
+    prompt += `### Actifs\n`;
+    prompt += `- Comptes bancaires (liquidités) : ${fmtE(p.comptes)}\n`;
+    state.accounts.forEach(a => {
+      prompt += `  • ${a.name} (${a.owner}, ${a.type}) : ${fmtE(a.balance)}\n`;
+    });
+    prompt += `- Épargne : ${fmtE(p.epargne)}\n`;
+    prompt += `- Investissements : ${fmtE(p.invest)}\n`;
+    prompt += `- Immobilier (valeur vénale) : ${fmtE(p.immoVal)}\n`;
+    prompt += `\n### Passifs\n`;
+    prompt += `- Dettes immobilières (CRD total) : ${fmtE(p.dettes)}\n`;
+    state.immo.forEach(i => {
+      prompt += `  • ${i.name} : CRD ${fmtE(i.loan)} à ${i.rate}% sur ${i.duration} ans\n`;
+    });
+    prompt += `\n### Synthèse\n`;
+    prompt += `- **Patrimoine brut total : ${fmtE(p.brut)}**\n`;
+    prompt += `- **Patrimoine net total : ${fmtE(p.net)}**\n`;
+    prompt += `- Ratio dette/actif brut : ${p.brut > 0 ? fmt(p.dettes/p.brut*100,1) : 0}%\n`;
+    prompt += `- Répartition : Liquidités ${fmt(p.comptes/p.brut*100,0)}% | Épargne/Invest. ${fmt((p.epargne+p.invest)/p.brut*100,0)}% | Immobilier ${fmt(p.immoVal/p.brut*100,0)}%\n\n`;
+
+    // Historique patrimoine
+    if (state.snapshots.length >= 2) {
+      const first = state.snapshots[0];
+      const last = state.snapshots[state.snapshots.length-1];
+      const delta = last.patNet - first.patNet;
+      prompt += `### Évolution patrimoniale (${fmtM(first.month)} → ${fmtM(last.month)})\n`;
+      prompt += `- Patrimoine net : ${fmtE(first.patNet)} → ${fmtE(last.patNet)} (${delta >= 0 ? '+' : ''}${fmtE(delta)})\n`;
+      prompt += `- Dettes : ${fmtE(first.dettes)} → ${fmtE(last.dettes)}\n\n`;
+    }
+  }
+
+  // === DÉPENSES ===
+  if (opts.depenses) {
+    prompt += `## 2. ANALYSE DES DÉPENSES\n\n`;
+    const cur = new Date().toISOString().slice(0,7);
+    const prev = new Date(new Date().setMonth(new Date().getMonth()-1)).toISOString().slice(0,7);
+    const expCur = state.expenses.filter(e => e.date.startsWith(cur));
+    const expPrev = state.expenses.filter(e => e.date.startsWith(prev));
+    const totCur = expCur.reduce((s,e) => s+Number(e.amount), 0);
+    const totPrev = expPrev.reduce((s,e) => s+Number(e.amount), 0);
+    prompt += `### Dépenses du mois en cours (${fmtM(cur)})\n`;
+    prompt += `Total : ${fmtE(totCur)}\n`;
+    // By envelope
+    prompt += `\nPar enveloppe :\n`;
+    ENV_KEYS.forEach(k => {
+      const t = expCur.filter(e => e.env === k).reduce((s,e) => s+Number(e.amount), 0);
+      if (t > 0) {
+        const budget = settings.budgets[k] || 0;
+        const alert = budget > 0 && t > budget ? ` ⚠ BUDGET DÉPASSÉ (budget : ${fmtE(budget)})` : budget > 0 ? ` (budget : ${fmtE(budget)})` : '';
+        prompt += `  • ${envLabel(k)} : ${fmtE(t)}${alert}\n`;
+      }
+    });
+    // By category
+    const catTot = {};
+    expCur.forEach(e => { catTot[e.cat] = (catTot[e.cat]||0) + Number(e.amount); });
+    prompt += `\nPar catégorie :\n`;
+    Object.entries(catTot).sort((a,b)=>b[1]-a[1]).forEach(([k,v]) => {
+      prompt += `  • ${k} : ${fmtE(v)} (${totCur > 0 ? Math.round(v/totCur*100) : 0}%)\n`;
+    });
+    if (totPrev > 0) {
+      prompt += `\nMois précédent (${fmtM(prev)}) : ${fmtE(totPrev)} (variation : ${totCur > totPrev ? '+' : ''}${fmtE(totCur - totPrev)})\n`;
+    }
+    // Trends from snapshots
+    if (state.snapshots.length >= 3) {
+      const avg = state.snapshots.slice(-6).reduce((s,sn) => s + sn.totalExp, 0) / Math.min(6, state.snapshots.length);
+      prompt += `Moyenne mensuelle (6 derniers mois) : ${fmtE(avg)}\n`;
+    }
+    prompt += `\n`;
+  }
+
+  // === ÉPARGNE ===
+  if (opts.epargne) {
+    prompt += `## 3. ÉPARGNE & INVESTISSEMENTS\n\n`;
+    const totS = state.savings.filter(s=>s.type==='Épargne').reduce((t,s)=>t+Number(s.balance),0);
+    const totI = state.savings.filter(s=>s.type==='Investissement').reduce((t,s)=>t+Number(s.balance),0);
+    prompt += `Total épargne : ${fmtE(totS)}\n`;
+    prompt += `Total investissements : ${fmtE(totI)}\n\n`;
+    prompt += `Détail des placements :\n`;
+    state.savings.forEach(s => {
+      const ownerLbl = s.owner==='thomas' ? p1 : s.owner==='marie' ? p2 : 'Commun';
+      const pct = s.target > 0 ? Math.round(Number(s.balance)/Number(s.target)*100) : null;
+      prompt += `  • ${s.name} (${ownerLbl}, ${s.type}) : ${fmtE(s.balance)}`;
+      if (s.target > 0) prompt += ` — objectif ${fmtE(s.target)} (${pct}% atteint)`;
+      prompt += `\n`;
+    });
+    if (state.snapshots.length >= 2) {
+      const first = state.snapshots[0], last = state.snapshots[state.snapshots.length-1];
+      prompt += `\nÉvolution épargne : ${fmtE(first.totalSav)} → ${fmtE(last.totalSav)}\n`;
+      prompt += `Évolution investissements : ${fmtE(first.totalInv)} → ${fmtE(last.totalInv)}\n`;
+    }
+    prompt += `\n`;
+  }
+
+  // === IMMOBILIER ===
+  if (opts.immo) {
+    prompt += `## 4. IMMOBILIER & CASH FLOW\n\n`;
+    state.immo.forEach((w, idx) => {
+      const cf = calcCF(w);
+      const yr1 = cf.amort.slice(0,12);
+      const cap1 = yr1.reduce((s,r)=>s+r.capital,0);
+      const int1 = yr1.reduce((s,r)=>s+r.interest,0);
+      const p5 = calcProj(w, cf.amort, cf, 5);
+      const p10 = calcProj(w, cf.amort, cf, 10);
+      const typeLabel = w.type === 'loc' ? 'Locatif' : 'Résidence principale';
+      prompt += `### Bien ${idx+1} : ${w.name} (${typeLabel})\n`;
+      prompt += `Valeur vénale estimée : ${fmtE(w.value)}\n`;
+      prompt += `Capital emprunté initial : ${fmtE(w.loan)} | Taux : ${w.rate}% | Durée : ${w.duration} ans\n`;
+      prompt += `Fonds propres actuels : ${fmtE(Number(w.value) - Number(w.loan))} (${Math.round((Number(w.value)-Number(w.loan))/Number(w.value)*100)}% du bien)\n`;
+      if (w.type === 'loc') {
+        prompt += `\nLoyer brut : ${fmtE(w.rent)}/mois | Vacance : ${w.vacancy||0}% | Loyer net : ${fmtE(cf.rentNet)}/mois\n`;
+        prompt += `Rendement brut : ${fmt(w.rent*12/w.value*100,2)}% | Rendement net : ${fmt((cf.rentNet*12-cf.chargesAn)/w.value*100,2)}%\n`;
+      }
+      prompt += `\nCash flow mensuel :\n`;
+      prompt += `  - Mensualité crédit : ${fmtE(cf.mensCredit)} | Assurance emprunteur : ${fmtE(cf.assurance)}\n`;
+      prompt += `  - Charges annuelles (taxe foncière, copro, PNO, GLI, comptable, imprévus) : ${fmtE(cf.chargesAn)}/an soit ${fmtE(cf.chargesAn/12)}/mois\n`;
+      prompt += `  - **Cash flow net : ${fmtE(cf.cf)}/mois** (${cf.cf >= 0 ? 'autofinancé' : 'effort mensuel'})\n`;
+      prompt += `\nAmortissement (année 1) : ${fmtE(cap1)} capital remboursé | ${fmtE(int1)} intérêts payés (${Math.round(cap1/(cap1+int1)*100)}% capital)\n`;
+      prompt += `Enrichissement projeté (apport ${fmtE(w.apport)}) :\n`;
+      prompt += `  - À 5 ans : ${fmtE(p5.enrichissement)} (ROE : ${fmt(p5.roa,1)}%/an)\n`;
+      prompt += `  - À 10 ans : ${fmtE(p10.enrichissement)} (ROE : ${fmt(p10.roa,1)}%/an)\n\n`;
+    });
+  }
+
+  // === FISCAL ===
+  if (opts.fiscal) {
+    prompt += `## 5. SITUATION FISCALE\n\n`;
+    const locImmo = state.immo.filter(i => i.type === 'loc');
+    if (locImmo.length === 0) {
+      prompt += `Aucun bien locatif — pas de revenus fonciers déclarables.\n\n`;
+    } else {
+      let totalLoyers = 0, totalCharges = 0;
+      locImmo.forEach(w => {
+        const cf = calcCF(w);
+        const yr1 = cf.amort.slice(0,12);
+        const int1 = yr1.reduce((s,r)=>s+r.interest, 0);
+        const loyersAn = w.rent*(1-(w.vacancy||0)/100)*12;
+        const chargesAn = (w.tax||0)+(w.copro||0)*12+(w.pno||0)+(w.gli||0)*12+(w.compta||0)+(w.bankFees||0)+int1+(w.loanInsur||0)*12;
+        totalLoyers += loyersAn; totalCharges += chargesAn;
+        prompt += `${w.name} : Loyers nets ${fmtE(loyersAn)} — Charges déductibles ${fmtE(chargesAn)} = Résultat ${fmtE(loyersAn-chargesAn)}\n`;
+        prompt += `  Dont intérêts : ${fmtE(int1)} | Taxe foncière : ${fmtE(w.tax||0)} | Charges copro : ${fmtE((w.copro||0)*12)}\n`;
+      });
+      prompt += `\n**Résultat foncier global : ${fmtE(totalLoyers-totalCharges)}** `;
+      prompt += totalLoyers-totalCharges < 0 ? `(déficit foncier imputable)\n\n` : `(bénéfice foncier imposable)\n\n`;
+    }
+  }
+
+  // === OBJECTIFS ===
+  if (opts.objectifs) {
+    prompt += `## 6. OBJECTIFS FINANCIERS\n\n`;
+    if (!state.goals.length) {
+      prompt += `Aucun objectif défini.\n\n`;
+    } else {
+      state.goals.forEach(g => {
+        const pct = g.target > 0 ? Math.round(Number(g.current)/Number(g.target)*100) : 0;
+        const remaining = Math.max(0, Number(g.target)-Number(g.current));
+        const monthsLeft = g.date ? Math.max(1, Math.round((new Date(g.date+'-01')-new Date())/(1000*60*60*24*30))) : null;
+        prompt += `• ${g.name} (${g.cat}) : ${fmtE(g.current)} / ${fmtE(g.target)} — ${pct}% atteint`;
+        if (monthsLeft) prompt += ` — Échéance : ${fmtM(g.date)} (${monthsLeft} mois, effort : ${fmtE(remaining/monthsLeft)}/mois)`;
+        prompt += `\n`;
+      });
+      prompt += `\n`;
+    }
+  }
+
+  // === CONTEXTE ADDITIONNEL ===
+  if (ctx) {
+    prompt += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
+    prompt += `QUESTION / CONTEXTE SPÉCIFIQUE\n`;
+    prompt += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+    prompt += `${ctx}\n\n`;
+  }
+
+  // === DEMANDE D'ANALYSE ===
+  prompt += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
+  prompt += `ANALYSE DEMANDÉE\n`;
+  prompt += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+  prompt += `Sur la base de l'ensemble de ces données, merci de fournir :\n\n`;
+  prompt += `1. **Bilan synthétique** : forces et faiblesses de la situation patrimoniale actuelle\n`;
+  if (opts.depenses) prompt += `2. **Analyse des dépenses** : les postes à optimiser, la cohérence des enveloppes, le taux d'épargne implicite\n`;
+  if (opts.immo) prompt += `3. **Immobilier** : qualité des investissements, cash flows, recommandations d'optimisation\n`;
+  if (opts.fiscal) prompt += `4. **Fiscalité** : optimisation du résultat foncier, stratégies possibles (régime micro-foncier vs réel, SCI, etc.)\n`;
+  if (opts.epargne) prompt += `5. **Épargne & allocation** : diversification, cohérence avec les objectifs, recommandations de placement\n`;
+  if (opts.objectifs) prompt += `6. **Objectifs** : faisabilité, ajustements recommandés, priorisation\n`;
+  prompt += `7. **Recommandations prioritaires** : les 3 à 5 actions concrètes à entreprendre en premier\n`;
+  prompt += `8. **Points de vigilance** : risques à surveiller (concentration, liquidité, fiscalité, etc.)\n`;
+  if (ctx) prompt += `9. **Réponse à la question spécifique** posée ci-dessus\n`;
+
+  // Show result
+  document.getElementById('promptCard').style.display = 'block';
+  document.getElementById('promptOutput').textContent = prompt;
+  const words = prompt.split(/\s+/).length;
+  document.getElementById('promptStats').textContent = `${prompt.length} caractères · ~${words} mots`;
+
+  // Quick prompts
+  renderQuickPrompts();
+
+  document.getElementById('promptCard').scrollIntoView({behavior:'smooth'});
+  showToast('Prompt généré — ' + prompt.length + ' caractères');
+}
+
+function copyPrompt() {
+  const txt = document.getElementById('promptOutput').textContent;
+  if (!txt) { showToast('Générez d\'abord le prompt'); return; }
+  navigator.clipboard.writeText(txt).then(() => showToast('Prompt copié !')).catch(() => showToast('Copie impossible'));
+}
+
+function downloadPrompt() {
+  const txt = document.getElementById('promptOutput').textContent;
+  if (!txt) { showToast('Générez d\'abord le prompt'); return; }
+  const b = new Blob([txt], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(b);
+  a.download = 'analyse-patrimoniale-' + new Date().toISOString().slice(0,10) + '.txt';
+  a.click();
+  showToast('Fichier téléchargé');
+}
+
+function renderQuickPrompts() {
+  const p1 = settings.p1 || 'Personne 1';
+  const p2 = settings.p2 || 'Personne 2';
+  const p = calcPatrimoine();
+  const cfItems = state.immo.map(w => { const cf = calcCF(w); return `${w.name} : ${fmtE(cf.cf)}/mois`; }).join(', ');
+  const totExp = state.expenses.filter(e=>e.date.startsWith(new Date().toISOString().slice(0,7))).reduce((s,e)=>s+Number(e.amount),0);
+
+  const quickList = [
+    {
+      label: 'Optimisation fiscale',
+      icon: '◧',
+      prompt: `Je suis un couple (${p1} & ${p2}) avec ${state.immo.filter(i=>i.type==='loc').length} bien(s) locatif(s). Mon patrimoine net est de ${fmtE(p.net)} et mon résultat foncier annuel est calculé dans les données ci-dessous. Quelles sont les stratégies fiscales les plus efficaces pour ma situation (régime micro vs réel, SCI, déficit foncier, démembrement, etc.) ?`
+    },
+    {
+      label: 'Optimiser mon épargne',
+      icon: '▣',
+      prompt: `Nous avons ${fmtE(p.epargne)} en épargne et ${fmtE(p.invest)} en investissements. Nos dépenses mensuelles sont de ${fmtE(totExp)}. Proposez une allocation optimale de notre épargne en fonction de notre profil (couple avec immobilier locatif, patrimoine net ${fmtE(p.net)}). Quels véhicules d'investissement privilégier (PEA, assurance-vie, SCPI, etc.) ?`
+    },
+    {
+      label: 'Capacité nouvel achat immo',
+      icon: '⌂',
+      prompt: `Notre patrimoine net est de ${fmtE(p.net)}, nos dettes immobilières actuelles sont de ${fmtE(p.dettes)}. Cash flows actuels : ${cfItems || 'aucun'}. Quelle est notre capacité d\'emprunt réelle pour un nouvel investissement immobilier ? Quel impact sur notre cash flow global et notre fiscalité foncière ?`
+    },
+    {
+      label: 'Bilan de retraite',
+      icon: '◷',
+      prompt: `Avec un patrimoine net de ${fmtE(p.net)} dont ${fmtE(p.immoVal)} en immobilier et ${fmtE(p.epargne+p.invest)} en épargne/investissements, et des crédits courant sur ${Math.max(...state.immo.map(i=>Number(i.duration)), 0)} ans maximum, à quelle date estimez-vous que nous pourrions atteindre l\'indépendance financière ? Quels leviers actionner en priorité ?`
+    },
+    {
+      label: 'Réduire mon effort mensuel',
+      icon: '◉',
+      prompt: `Nos dépenses mensuelles sont de ${fmtE(totExp)} réparties par enveloppe comme détaillé ci-dessus. Analysez notre structure de dépenses et identifiez les postes où nous pourrions optimiser sans dégrader notre qualité de vie. Quel serait l\'impact d\'une réduction de X% sur notre capacité d\'épargne annuelle ?`
+    },
+    {
+      label: 'Diversification du patrimoine',
+      icon: '◈',
+      prompt: `Notre patrimoine brut de ${fmtE(p.brut)} est réparti ainsi : liquidités ${fmt(p.comptes/p.brut*100,0)}%, épargne/investissements ${fmt((p.epargne+p.invest)/p.brut*100,0)}%, immobilier ${fmt(p.immoVal/p.brut*100,0)}%. Sommes-nous suffisamment diversifiés ? Quels risques de concentration ? Que recommandez-vous pour rééquilibrer cette allocation ?`
+    }
+  ];
+
+  document.getElementById('quickPrompts').innerHTML = quickList.map(q => `
+    <div style="background:var(--bg3);border-radius:var(--radius);padding:.875rem;border:0.5px solid var(--border);">
+      <div style="display:flex;align-items:center;gap:7px;margin-bottom:6px;">
+        <span style="font-size:14px;">${q.icon}</span>
+        <span style="font-size:12px;font-weight:500;">${q.label}</span>
+      </div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:10px;line-height:1.6;">${q.prompt.slice(0,120)}…</div>
+      <button class="btn-outline" style="font-size:11px;padding:4px 10px;" onclick='copyQuick(${JSON.stringify(q.prompt).replace(/'/g, "&#39;")})'>Copier ce prompt</button>
+    </div>`).join('');
+}
+
+function copyQuick(txt) {
+  navigator.clipboard.writeText(txt).then(() => showToast('Prompt copié !')).catch(() => showToast('Impossible'));
+}
+
+
+// ════════════════════════════════════════════
+//  GOOGLE DRIVE SYNC
+// ════════════════════════════════════════════
+// IMPORTANT: Replace with your own Client ID from Google Cloud Console
+// Instructions in the setup guide below
+const GDRIVE_CLIENT_ID = localStorage.getItem('mf_gdrive_client_id') || '';
+const GDRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+const GDRIVE_FILENAME = 'mes-finances-data.json';
+const GDRIVE_SPACE = 'appDataFolder';
+const CIPHER_ITERATIONS = 100000;
+
+let driveReady = false;
+let driveFileId = null;
+let driveConnected = false;
+let syncInProgress = false;
+
+// ── Crypto helpers (AES-GCM with PIN as key) ──
+async function deriveKey(pin) {
+  const enc = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name:'PBKDF2', salt:enc.encode('mf-salt-2024'), iterations:CIPHER_ITERATIONS, hash:'SHA-256' },
+    keyMaterial, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt']
+  );
+}
+async function encryptData(data, pin) {
+  const key = await deriveKey(pin);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const enc = new TextEncoder();
+  const encrypted = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, key, enc.encode(JSON.stringify(data)));
+  const combined = new Uint8Array(iv.length + encrypted.byteLength);
+  combined.set(iv); combined.set(new Uint8Array(encrypted), iv.length);
+  return btoa(String.fromCharCode(...combined));
+}
+async function decryptData(b64, pin) {
+  const combined = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const iv = combined.slice(0, 12);
+  const data = combined.slice(12);
+  const key = await deriveKey(pin);
+  const dec = await crypto.subtle.decrypt({ name:'AES-GCM', iv }, key, data);
+  return JSON.parse(new TextDecoder().decode(dec));
+}
+
+// ── Google API init ──
+function initGoogleApi() {
+  const clientId = localStorage.getItem('mf_gdrive_client_id');
+  if (!clientId) return;
+  gapi.load('client:auth2', () => {
+    gapi.client.init({
+      clientId,
+      scope: GDRIVE_SCOPE,
+      discoveryDocs: ['https://www.googleapis.com/discovery/v1/apis/drive/v3/rest']
+    }).then(() => {
+      driveReady = true;
+      const auth = gapi.auth2.getAuthInstance();
+      if (auth.isSignedIn.get()) {
+        driveConnected = true;
+        setSyncStatus('ok', '✓ Drive connecté');
+        updateDriveBtn();
+        syncFromDrive();
+      }
+      auth.isSignedIn.listen(signedIn => {
+        driveConnected = signedIn;
+        updateDriveBtn();
+        if (signedIn) syncFromDrive();
+      });
+    }).catch(e => {
+      console.warn('Google API init error:', e);
+      setSyncStatus('err', 'Erreur API Google');
+    });
+  });
+}
+
+function updateDriveBtn() {
+  const btn = document.getElementById('driveBtn');
+  if (!btn) return;
+  if (!localStorage.getItem('mf_gdrive_client_id')) {
+    btn.textContent = '⚙ Configurer Drive';
+    btn.style.color = 'var(--amber)';
+  } else if (driveConnected) {
+    btn.textContent = '✓ Drive actif';
+    btn.style.color = 'var(--green)';
+  } else {
+    btn.textContent = '⟳ Connecter Drive';
+    btn.style.color = 'var(--blue)';
+  }
+}
+
+function setSyncStatus(type, msg) {
+  const el = document.getElementById('syncStatus');
+  if (el) el.innerHTML = `<span class="sync-badge ${type}">${msg}</span>`;
+}
+
+function toggleDrive() {
+  const clientId = localStorage.getItem('mf_gdrive_client_id');
+  if (!clientId) { showDriveSetup(); return; }
+  if (!driveReady) { showDriveSetup(); return; }
+  if (driveConnected) {
+    gapi.auth2.getAuthInstance().signOut().then(() => {
+      driveConnected = false;
+      setSyncStatus('', '');
+      updateDriveBtn();
+      showToast('Déconnecté de Google Drive');
+    });
+  } else {
+    gapi.auth2.getAuthInstance().signIn().catch(e => {
+      setSyncStatus('err', 'Connexion annulée');
+    });
+  }
+}
+
+// ── Upload to Drive ──
+async function syncToDrive() {
+  if (!driveConnected || syncInProgress) return;
+  syncInProgress = true;
+  setSyncStatus('syncing', '↑ Sauvegarde…');
+  try {
+    const pin = getPin();
+    const encrypted = await encryptData({ state, settings }, pin);
+    const blob = new Blob([JSON.stringify({ v:2, data: encrypted, ts: Date.now() })], { type:'application/json' });
+    if (driveFileId) {
+      await gapi.client.request({
+        path: `/upload/drive/v3/files/${driveFileId}`,
+        method: 'PATCH',
+        params: { uploadType: 'media' },
+        body: await blob.text()
+      });
+    } else {
+      const meta = await gapi.client.drive.files.create({
+        resource: { name: GDRIVE_FILENAME, parents: [GDRIVE_SPACE] },
+        fields: 'id'
+      });
+      driveFileId = meta.result.id;
+      await gapi.client.request({
+        path: `/upload/drive/v3/files/${driveFileId}`,
+        method: 'PATCH',
+        params: { uploadType: 'media' },
+        body: await blob.text()
+      });
+    }
+    setSyncStatus('ok', '✓ Sync ' + new Date().toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit'}));
+    localStorage.setItem('mf_drive_file_id', driveFileId);
+  } catch(e) {
+    console.error('Drive upload error:', e);
+    setSyncStatus('err', '✗ Erreur sync');
+  }
+  syncInProgress = false;
+}
+
+// ── Download from Drive ──
+async function syncFromDrive() {
+  if (!driveConnected) return;
+  setSyncStatus('syncing', '↓ Récupération…');
+  try {
+    driveFileId = localStorage.getItem('mf_drive_file_id') || null;
+    if (!driveFileId) {
+      const res = await gapi.client.drive.files.list({
+        spaces: GDRIVE_SPACE,
+        q: `name='${GDRIVE_FILENAME}'`,
+        fields: 'files(id,modifiedTime)'
+      });
+      if (res.result.files.length > 0) {
+        driveFileId = res.result.files[0].id;
+        localStorage.setItem('mf_drive_file_id', driveFileId);
+      }
+    }
+    if (!driveFileId) {
+      setSyncStatus('ok', '✓ Prêt (premier sync)');
+      return;
+    }
+    const res = await gapi.client.request({
+      path: `/drive/v3/files/${driveFileId}`,
+      params: { alt: 'media' }
+    });
+    const json = typeof res.result === 'string' ? JSON.parse(res.result) : res.result;
+    if (json.v === 2 && json.data) {
+      const pin = getPin();
+      try {
+        const decrypted = await decryptData(json.data, pin);
+        if (decrypted.state) {
+          // Merge: keep newest data
+          const localTs = parseInt(localStorage.getItem('mf_last_save') || '0');
+          if (json.ts > localTs) {
+            state = decrypted.state;
+            if (decrypted.settings) settings = { ...settings, ...decrypted.settings };
+            ['accounts','expenses','savings','immo','vault','snapshots','goals'].forEach(k => { if (!state[k]) state[k] = []; });
+            localStorage.setItem(SK, JSON.stringify(state));
+            applySettings();
+            renderAll();
+            showToast('Données synchronisées depuis Drive');
+          }
+        }
+        setSyncStatus('ok', '✓ Sync ' + new Date().toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit'}));
+      } catch(e) {
+        setSyncStatus('err', '✗ PIN incorrect pour déchiffrement');
+      }
+    }
+  } catch(e) {
+    console.error('Drive download error:', e);
+    setSyncStatus('err', '✗ Erreur lecture Drive');
+  }
+}
+
+// ── Setup modal ──
+function showDriveSetup() {
+  const modal = document.createElement('div');
+  modal.className = 'drive-modal';
+  modal.id = 'driveModal';
+  const saved = localStorage.getItem('mf_gdrive_client_id') || '';
+  modal.innerHTML = `
+    <div class="drive-modal-box">
+      <div class="drive-modal-title">Configurer Google Drive</div>
+      <div class="drive-modal-sub">Vos données seront chiffrées avec votre PIN avant d'être stockées. Google ne peut pas lire vos données.</div>
+      <div class="drive-step">
+        <div class="drive-step-num">1</div>
+        <div class="drive-step-text">Allez sur <a href="https://console.cloud.google.com" target="_blank">console.cloud.google.com</a> → Créez un projet → APIs & Services → Credentials → Create OAuth 2.0 Client ID → Application type : <strong>Web application</strong></div>
+      </div>
+      <div class="drive-step">
+        <div class="drive-step-num">2</div>
+        <div class="drive-step-text">Dans "Authorized JavaScript origins", ajoutez l'URL depuis laquelle vous ouvrez ce fichier (ex: <code style="font-size:11px;background:var(--bg3);padding:1px 4px;border-radius:3px;">file://</code> ou votre domaine si hébergé)</div>
+      </div>
+      <div class="drive-step">
+        <div class="drive-step-num">3</div>
+        <div class="drive-step-text">Copiez votre <strong>Client ID</strong> et collez-le ci-dessous</div>
+      </div>
+      <div style="margin-bottom:1rem;">
+        <div class="fl" style="margin-bottom:4px;">Client ID Google OAuth</div>
+        <input id="clientIdInput" type="text" placeholder="123456789-xxx.apps.googleusercontent.com" value="${saved}" style="width:100%;font-size:12px;"/>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="btn-outline" onclick="document.getElementById('driveModal').remove()">Annuler</button>
+        <button class="btn" onclick="saveDriveConfig()">Enregistrer & connecter</button>
+      </div>
+      <div style="margin-top:1rem;padding-top:1rem;border-top:0.5px solid var(--border);font-size:11px;color:var(--text3);">
+        Sans Google Drive, l'app fonctionne normalement en local. La sync est optionnelle.
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+}
+
+function saveDriveConfig() {
+  const id = document.getElementById('clientIdInput').value.trim();
+  if (!id) { showToast('Entrez un Client ID'); return; }
+  localStorage.setItem('mf_gdrive_client_id', id);
+  document.getElementById('driveModal').remove();
+  showToast('Configuration enregistrée — rechargez la page');
+  updateDriveBtn();
+}
+
+// ── Override saveState to also sync ──
+const _origSaveState = saveState;
+
+// ════════════════════════════════════════════
+//  PWA
+// ════════════════════════════════════════════
+function setupPWA() {
+  // Inject manifest dynamically
+  const manifest = {
+    name: settings.appName || 'Mes Finances',
+    short_name: 'Finances',
+    description: 'Tableau de bord patrimonial personnel',
+    start_url: window.location.href,
+    display: 'standalone',
+    background_color: '#f6f5f1',
+    theme_color: '#1a1a18',
+    orientation: 'portrait-primary',
+    icons: [
+      { src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%231a1a18'/%3E%3Ctext y='.9em' font-size='72' x='12'%3E💰%3C/text%3E%3C/svg%3E", sizes:'192x192', type:'image/svg+xml' },
+      { src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%231a1a18'/%3E%3Ctext y='.9em' font-size='72' x='12'%3E💰%3C/text%3E%3C/svg%3E", sizes:'512x512', type:'image/svg+xml', purpose:'any maskable' }
+    ]
+  };
+  const blob = new Blob([JSON.stringify(manifest)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  document.getElementById('pwaManifest').href = url;
+
+  // Service Worker for offline
+  if ('serviceWorker' in navigator) {
+    const swCode = `
+const CACHE = 'mf-v1';
+const ASSETS = [self.location.href.replace('?sw=1','')];
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS))));
+self.addEventListener('fetch', e => e.respondWith(caches.match(e.request).then(r => r || fetch(e.request))));
+    `;
+    const swBlob = new Blob([swCode], {type:'application/javascript'});
+    const swUrl = URL.createObjectURL(swBlob);
+    navigator.serviceWorker.register(swUrl).catch(()=>{});
+  }
+
+  // Install prompt (Android/Windows)
+  let deferredPrompt;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredPrompt = e;
+    showInstallBanner();
+  });
+  window.deferredInstallPrompt = () => {
+    if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt.userChoice.then(()=>{ deferredPrompt=null; hideInstallBanner(); }); }
+  };
+}
+
+function showInstallBanner() {
+  if (document.getElementById('installBanner')) return;
+  const b = document.createElement('div');
+  b.id = 'installBanner';
+  b.style.cssText = 'position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:var(--bg2);border:0.5px solid var(--border2);border-radius:var(--radius-lg);padding:.875rem 1.25rem;display:flex;gap:10px;align-items:center;box-shadow:var(--shadow);z-index:500;font-size:13px;white-space:nowrap;';
+  b.innerHTML = `<span>💰</span><span>Installer l'app sur cet appareil</span><button class="btn" style="font-size:11px;padding:4px 12px;" onclick="window.deferredInstallPrompt()">Installer</button><button class="btn-sm" onclick="this.parentElement.remove()">✕</button>`;
+  document.body.appendChild(b);
+}
+function hideInstallBanner() { const b=document.getElementById('installBanner'); if(b) b.remove(); }
+
+function showIOSInstallGuide() {
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  const isStandalone = window.navigator.standalone;
+  if (isIOS && !isStandalone) {
+    setTimeout(() => {
+      if (document.getElementById('iosGuide')) return;
+      const b = document.createElement('div');
+      b.id = 'iosGuide';
+      b.style.cssText = 'position:fixed;bottom:0;left:0;right:0;background:var(--bg2);border-top:0.5px solid var(--border);padding:1rem 1.25rem;z-index:500;';
+      b.innerHTML = `<div style="font-size:13px;font-weight:500;margin-bottom:4px;">Installer sur iPhone</div>
+        <div style="font-size:12px;color:var(--text2);">Appuyez sur <strong>⎙ Partager</strong> en bas de Safari → <strong>Sur l'écran d'accueil</strong> → <strong>Ajouter</strong></div>
+        <button class="btn-sm" style="margin-top:8px;" onclick="this.parentElement.remove();localStorage.setItem('mf_ios_dismissed','1')">Compris</button>`;
+      if (!localStorage.getItem('mf_ios_dismissed')) document.body.appendChild(b);
+    }, 3000);
+  }
+}
+
+// ════════════════════════════════════════════
+//  BOOT
+// ════════════════════════════════════════════
+loadAll();
+setupPWA();
+showIOSInstallGuide();
+// Init Google API after page load
+window.addEventListener('load', () => {
+  if (typeof gapi !== 'undefined' && localStorage.getItem('mf_gdrive_client_id')) {
+    initGoogleApi();
+  }
+  updateDriveBtn();
+});
+</script>
+</body>
+</html>
